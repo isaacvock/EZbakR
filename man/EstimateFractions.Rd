@@ -16,34 +16,7 @@ EstimateFractions(
   filter_cols = "all",
   filter_condition = `&`,
   remove_features = c("NA", "__no_feature"),
-  split_multi_features = FALSE,
-  multi_feature_cols = NULL,
-  multi_feature_sep = "+",
-  pnew_prior_mean = -2.94,
-  pnew_prior_sd = 0.3,
-  pold_prior_mean = -6.5,
-  pold_prior_sd = 0.5,
-  hier_readcutoff = 300,
-  init_pnew_prior_sd = 0.8,
-  pnew_prior_sd_min = 0.01,
-  pnew_prior_sd_max = 0.15,
-  pold_est = NULL,
-  pold_from_nolabel = FALSE,
-  grouping_factors = NULL,
-  character_limit = 20,
-  overwrite = TRUE
-)
-
-\method{EstimateFractions}{EZbakRData}(
-  obj,
-  features = "all",
-  mutrate_populations = "all",
-  fraction_design = NULL,
-  Poisson = TRUE,
-  strategy = c("standard", "hierarchical"),
-  filter_cols = "all",
-  filter_condition = `&`,
-  remove_features = c("NA", "__no_feature"),
+  remove_multi_features = FALSE,
   split_multi_features = FALSE,
   multi_feature_cols = NULL,
   multi_feature_sep = "+",
@@ -58,6 +31,37 @@ EstimateFractions(
   pold_est = NULL,
   pold_from_nolabel = FALSE,
   grouping_factors = NULL,
+  EBayes = TRUE,
+  character_limit = 20,
+  overwrite = TRUE
+)
+
+\method{EstimateFractions}{EZbakRData}(
+  obj,
+  features = "all",
+  mutrate_populations = "all",
+  fraction_design = NULL,
+  Poisson = TRUE,
+  strategy = c("standard", "hierarchical"),
+  filter_cols = "all",
+  filter_condition = `&`,
+  remove_features = c("NA", "__no_feature"),
+  remove_multi_features = FALSE,
+  split_multi_features = FALSE,
+  multi_feature_cols = NULL,
+  multi_feature_sep = "+",
+  pnew_prior_mean = -2.94,
+  pnew_prior_sd = 0.3,
+  pold_prior_mean = -6.5,
+  pold_prior_sd = 0.5,
+  hier_readcutoff = 300,
+  init_pnew_prior_sd = 0.3,
+  pnew_prior_sd_min = 0.01,
+  pnew_prior_sd_max = 0.15,
+  pold_est = NULL,
+  pold_from_nolabel = FALSE,
+  grouping_factors = NULL,
+  EBayes = TRUE,
   character_limit = 20,
   overwrite = TRUE
 )
@@ -72,6 +76,7 @@ EstimateFractions(
   filter_cols = "all",
   filter_condition = `&`,
   remove_features = c("NA", "__no_feature"),
+  remove_multi_features = FALSE,
   split_multi_features = FALSE,
   multi_feature_cols = NULL,
   multi_feature_sep = "+",
@@ -80,12 +85,13 @@ EstimateFractions(
   pold_prior_mean = -6.5,
   pold_prior_sd = 0.5,
   hier_readcutoff = 300,
-  init_pnew_prior_sd = 0.8,
+  init_pnew_prior_sd = 0.3,
   pnew_prior_sd_min = 0.01,
   pnew_prior_sd_max = 0.15,
   pold_est = NULL,
   pold_from_nolabel = FALSE,
   grouping_factors = NULL,
+  EBayes = TRUE,
   character_limit = 20,
   overwrite = TRUE
 )
@@ -179,20 +185,34 @@ a single feature in \code{filter_cols} needs to have one of these "null" values 
 \item{remove_features}{All of the feature names that could indicate failed assignment of a read
 to a given feature. the fastq2EZbakR pipeline uses a value of '__no_feature'.}
 
+\item{remove_multi_features}{Logical; if \code{TRUE}, filter out reads assigned
+ambiguously to multiple features (identified by containing \code{multi_feature_sep},
+e.g., \code{"featureA+featureB"}). Defaults to \code{FALSE} for backwards compatibility.
+By default (\code{multi_feature_cols = NULL}), all analyzed \code{features} columns are
+checked; pass a character vector to \code{multi_feature_cols} to restrict multi-feature
+filtering to specific feature columns (e.g., \code{multi_feature_cols = "XF"} when
+analyzing \code{features = c("XF", "TEC")} so multi-gene reads are dropped while
+multi-isoform equivalence classes are retained). Cannot be \code{TRUE} at the same
+time as \code{split_multi_features}.}
+
 \item{split_multi_features}{If a set of reads maps ambiguously to multiple features,
 should data for such reads be copied for each feature in the ambiguous set? If this is
 \code{TRUE}, then \code{multi_feature_cols} also must be set. Examples where this should be set
 to \code{TRUE} includes when analyzing exonic bins (concept defined in original DEXSeq paper),
-exon-exon junctions, etc.}
+exon-exon junctions, etc. Cannot be \code{TRUE} at the same time as \code{remove_multi_features}.}
 
 \item{multi_feature_cols}{Character vector of columns that have the potential to
-include assignment to multiple features. Only these columns will have their features split
-if \code{split_multi_features} is \code{TRUE}.}
+include assignment to multiple features. When \code{split_multi_features = TRUE}, this
+argument is required and specifies which columns have their features split. When
+\code{remove_multi_features = TRUE}, this optionally restricts which analyzed feature
+columns are checked for multi-feature assignments (\code{NULL} or \code{"all"} checks all
+analyzed features).}
 
 \item{multi_feature_sep}{String representing how ambiguous feature assignments are
-distinguished in the feature names. For example, the default value of "+" denotes
+distinguished in the feature names (used by both \code{remove_multi_features} and
+\code{split_multi_features}). For example, the default value of \code{"+"} denotes
 that if a read maps to multiple features (call them featureA and featureB, for example),
-then the feature column will have a value of "featureA+featureB" for that read.}
+then the feature column will have a value of \code{"featureA+featureB"} for that read.}
 
 \item{pnew_prior_mean}{Mean for logit(pnew) prior.}
 
@@ -230,6 +250,12 @@ to infer background mutation rates for certain sets of +label samples.}
 sample-detail columns in the metadf that should be used to group -label samples by. Average mutation
 rates in each group of -label samples will be used as the background mutation rate estimate in
 +label samples with the same values for the relevant metadf columns.}
+
+\item{EBayes}{Logical; if \code{TRUE} (the default), calibrate the sample-specific
+\code{logit(fraction)} prior location and scale empirically from the pure-data
+maximum likelihood estimates of interior features in each labeled sample
+(with heavy-tailed Pseudo-Huber regularization and profile-likelihood SE
+flooring). If \code{FALSE}, use the legacy fixed \code{Normal(0, 1.7)} prior.}
 
 \item{character_limit}{Maximum number of characters for naming out fractions output. EZbakR
 will try to name this as a "_" separated character vector of all of the features analyzed.

@@ -121,8 +121,8 @@
 #' from that feature combination needs to have over the read count threshold.
 #' @param scale_factor_df Data frame with columns "sample" and a second column of
 #' whatever name you please. The second column should denote scale factors by which
-#' read counts in that sample should be multiplied by in order to normalize these
-#' read counts.
+#' read counts in that sample should be divided in order to normalize these
+#' read counts (matching the DESeq2 and `EstimateKinetics()` convention).
 #' @param overwrite If TRUE, identical, existing output will be overwritten.
 #' @import data.table
 #' @importFrom magrittr %>%
@@ -157,7 +157,7 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
                                  formula_mean = NULL,
                                  sd_grouping_factors = NULL,
                                  include_all_parameters = TRUE,
-                                 sd_reg_factor = 10,
+                                 sd_reg_factor = 1,
                                  error_if_singular = TRUE,
                                  min_reads = 10,
                                  convert_tl_to_factor = TRUE,
@@ -182,7 +182,7 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
   ### Hack to deal with devtools::check() NOTEs
   n <- log_normalized_reads <- logse <- logse_from_uncert <- replicates <- NULL
   coverage <- se_mean <- se_logse <- coverages <- parameters <- normalized_reads <- NULL
-  logsd_from_uncert <- logsd <- nsamps <- NULL
+  logsd_from_uncert <- logsd <- nsamps <- v_meas <- meas_logse <- NULL
 
   `.` <- list
 
@@ -225,74 +225,42 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
   kinetics <- obj[[type]][[param_name]]
 
   features_to_analyze <- obj[["metadata"]][[type]][[param_name]][["features"]]
+  if(type == "kinetics" && is.null(kstrat)){
+    kstrat <- obj[["metadata"]][["kinetics"]][[param_name]][["kstrat"]]
+  }
 
 
   if(type == "fractions"){
 
 
-    if(is.null(scale_factor_df)){
-
-      normalized_reads <- get_normalized_read_counts(obj = obj,
-                                                     features_to_analyze = features_to_analyze,
-                                                     fractions_name = param_name,
-                                                     feature_lengths = feature_lengths) %>%
-        dplyr::as_tibble()
-
-      # Get the kinetic parameter data frame
-      kinetics <- kinetics %>%
-        dplyr::inner_join(normalized_reads[,c("sample",
-                                              features_to_analyze,
-                                              "normalized_reads")],
-                          by = c("sample", features_to_analyze)) %>%
-        dplyr::mutate(log_normalized_reads = log10(normalized_reads))
-
-    }else{
+    if(!is.null(scale_factor_df)){
 
       scale_col <- colnames(scale_factor_df)
       scale_col <- scale_col[scale_col != "sample"]
 
-      if(length(scale_col) != 1){
+      if(length(scale_col) != 1 || !("sample" %in% colnames(scale_factor_df))){
 
         stop("scale_factor_df must have two columns, one named 'sample' and
              the other named whatever you please.")
 
       }
 
-      if(!is.null(feature_lengths)){
-
-        kinetics <- kinetics %>%
-          dplyr::inner_join(
-            feature_lengths %>%
-              dplyr::filter(length > 0),
-            by = c(features_to_analyze)
-          ) %>%
-          dplyr::inner_join(
-            scale_factor_df,
-            by = "sample"
-          ) %>%
-          dplyr::mutate(
-            normalized_reads = (n /  (length / 1000)) * !!dplyr::sym(scale_col),
-            log_normalized_reads = log10(normalized_reads)
-          )
-
-
-      }else{
-
-        kinetics <- kinetics %>%
-          dplyr::inner_join(
-            scale_factor_df,
-            by = "sample"
-          ) %>%
-          dplyr::mutate(
-            normalized_reads = n * !!dplyr::sym(scale_col),
-            log_normalized_reads = log10(normalized_reads)
-          )
-
-
-      }
-
-
     }
+
+    normalized_reads_df <- get_normalized_read_counts(obj = obj,
+                                                      features_to_analyze = features_to_analyze,
+                                                      fractions_name = param_name,
+                                                      feature_lengths = feature_lengths,
+                                                      scale_factors = scale_factor_df) %>%
+      dplyr::as_tibble()
+
+    # Get the kinetic parameter data frame
+    kinetics <- kinetics %>%
+      dplyr::inner_join(normalized_reads_df[,c("sample",
+                                               features_to_analyze,
+                                               "normalized_reads")],
+                        by = c("sample", features_to_analyze)) %>%
+      dplyr::mutate(log_normalized_reads = log10(normalized_reads))
 
 
 
@@ -321,26 +289,37 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
 
   if(is.null(formula_mean)){
 
-    # Add kinetic parameter column to formula\
-    condition_vars <- colnames(metadf)[!grepl("tl", colnames(metadf)) &
+    # Add kinetic parameter column to formula
+    condition_vars <- colnames(metadf)[!grepl("^tl($|_)", colnames(metadf)) &
+                                         !grepl("^tpulse", colnames(metadf)) &
+                                         !grepl("^tchase", colnames(metadf)) &
                                          (colnames(metadf) != "sample")]
 
-
-    formula_mean <- stats::as.formula(paste0("~", paste(condition_vars, collapse = "+")))
+    if(length(condition_vars) == 0){
+      formula_mean <- stats::as.formula("~ 1")
+    }else{
+      formula_mean <- stats::as.formula(paste0("~", paste(condition_vars, collapse = "+")))
+    }
 
   }
 
-  formula_mean <- stats::as.formula(paste0(paste(c(parameter, formula_mean), collapse = ""), "-1"))
+  all_f_vars <- all.vars(formula_mean)
+  if(length(all_f_vars) == 0){
+    # Intercept-only formula (~ 1)
+    formula_mean <- stats::as.formula(paste0(parameter, " ~ 1"))
+    variables <- character(0)
+  }else{
+    formula_mean <- stats::as.formula(paste0(paste(c(parameter, formula_mean), collapse = ""), "-1"))
+    variables <- all.vars(formula_mean)
+    variables <- variables[2:length(variables)]
+  }
 
-
-  ### Check to see if simple averaging is compatible with specified model
-  variables <- all.vars(formula_mean)
-  variables <- variables[2:length(variables)]
 
   # Filter out -label data
   metadf <- metadf  %>%
     dplyr::rowwise() %>%
-    dplyr::filter(all(dplyr::c_across(dplyr::all_of(tl_cols)) != 0))
+    dplyr::filter(all(dplyr::c_across(dplyr::all_of(tl_cols)) != 0)) %>%
+    dplyr::ungroup()
 
   # Convert tl to factor if necessary
   if(convert_tl_to_factor & any(tl_cols %in% variables)){
@@ -350,37 +329,56 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
 
   }
 
-  can_simply_average <- TRUE
-  X <- stats::model.matrix(formula_mean,
-                    metadf %>%
-                      dplyr::mutate(!!parameter := 1))
+  ### Check for single-level factors BEFORE model.matrix(), which errors on 1-level factors
+  single_level_mean <- (length(variables) == 0) || checkSingleLevelFactors(formula_mean, metadf)
+  design_cor <- NULL
+
+  if(!single_level_mean){
+
+    can_simply_average <- TRUE
+    X <- stats::model.matrix(formula_mean,
+                      metadf %>%
+                        dplyr::mutate(!!parameter := 1))
+
+    qr_X <- qr(X)
+    piv_X <- qr_X$pivot[seq_len(qr_X$rank)]
+    X_fullrank <- X[, piv_X, drop = FALSE]
+    design_cor <- tryCatch(
+      stats::cov2cor(solve(t(X_fullrank) %*% X_fullrank)),
+      error = function(e) NULL
+    )
+
+    if(is.null(sd_grouping_factors)){
 
 
-  if(is.null(sd_grouping_factors)){
+      # If there is a clean parameter to sample mapping, we can infer
+      # sd_grouping_factors
+      if(all(rowSums(X!= 0) == 1)){
 
+        sd_grouping_factors <- variables
+        can_simply_average <- TRUE
 
-    # If there is a clean parameter to sample mapping, we can infer
-    # sd_grouping_factors
-    if(all(rowSums(X!= 0) == 1)){
+      }else{
 
-      sd_grouping_factors <- variables
-      can_simply_average <- TRUE
+        can_simply_average <- FALSE
+
+      }
 
     }else{
 
-      can_simply_average <- FALSE
+      # Easiest case to accommodate is if sd_grouping factors was set to all of
+      # the factors in formula_mean and formula_mean permits simple averaging.
+      # Could also accommodate case where sd_grouping_factors are distinct from
+      # formula_mean factors, but won't worry about that for now as it would be
+      # a weird decision for a user to seek out anyway.
+      can_simply_average <- identical(sd_grouping_factors, variables) &
+        all(rowSums(X) == 1)
 
     }
 
   }else{
 
-    # Easiest case to accommodate is if sd_grouping factors was set to all of
-    # the factors in formula_mean and formula_mean permits simple averaging.
-    # Could also accommodate case where sd_grouping_factors are distinct from
-    # formula_mean factors, but won't worry about that for now as it would be
-    # a weird decision for a user to seek out anyway.
-    can_simply_average <- identical(sd_grouping_factors, variables) &
-      all(rowSums(X) == 1)
+    can_simply_average <- TRUE
 
   }
 
@@ -462,16 +460,15 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
 
 
 
-  ### Need to cover for edge case where there are single level factors
-  single_level_mean <- checkSingleLevelFactors(kinetics,
-                                               formula_mean)
+  ### Re-check in case filtering kinetics dropped a factor level
+  single_level_mean <- (length(variables) == 0) || checkSingleLevelFactors(formula_mean, kinetics)
 
 
   message("Fitting linear model")
 
   if(single_level_mean){
 
-    if(length(all.vars(formula_mean)) != 2 ){
+    if(length(all.vars(formula_mean)) > 2 ){
 
       stop("You have specified a multi-covariate model where one or more of the covariates
            has a single level. The mean and standard deviations of all of the groups
@@ -490,10 +487,41 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
 
     }
 
-    ### TO-DO; DEAL WITH THIS EDGE-CASE EFFECTIVELY; IMPORTANT FOR TILAC
+    if(length(all.vars(formula_mean)) == 2){
+      sl_var <- all.vars(formula_mean)[2]
+      sl_lvl <- as.character(unique(kinetics[[sl_var]]))[1]
+      sl_name <- paste0(sl_var, sl_lvl)
+    }else{
+      sl_name <- "Intercept"
+    }
+
     model_fit <- kinetics %>%
       dplyr::group_by(dplyr::across(dplyr::all_of(features_to_analyze))) %>%
-      dplyr::summarise()
+      dplyr::summarise(
+        mean = mean(!!dplyr::sym(parameter)),
+        logsd = log(ifelse(dplyr::n() > 1, stats::sd(!!dplyr::sym(parameter)), 0)),
+        logsd_from_uncert = log(mean(!!dplyr::sym(parameter_se))),
+        v_meas = mean((!!dplyr::sym(parameter_se))^2) / dplyr::n(),
+        coverage = mean(log_normalized_reads),
+        replicates = dplyr::n(),
+        .groups = "drop"
+      ) %>%
+      dplyr::mutate(
+        logsd = log(sqrt(exp(logsd_from_uncert)^2 + exp(logsd)^2) + 0.025/sqrt(replicates)),
+        se_mean = exp(logsd)/sqrt(replicates),
+        se_logse = 1/sqrt(2*pmax(replicates - 1, 0.5)),
+        logse = log(exp(logsd)/sqrt(replicates)),
+        meas_logse = ifelse(v_meas > 0, 0.5 * log(v_meas), -Inf)
+      ) %>%
+      dplyr::select(
+        dplyr::all_of(features_to_analyze),
+        !!paste0("mean_", sl_name) := mean,
+        !!paste0("logse_", sl_name) := logse,
+        !!paste0("coverage_", sl_name) := coverage,
+        !!paste0("se_mean_", sl_name) := se_mean,
+        !!paste0("se_logse_", sl_name) := se_logse,
+        !!paste0("meas_logse_", sl_name) := meas_logse
+      )
 
   }else{
 
@@ -511,20 +539,22 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
       model_fit <- kinetics %>%
         dplyr::group_by(dplyr::across(dplyr::all_of(c(mean_vars[2:length(mean_vars)], features_to_analyze)))) %>%
         dplyr::summarise(mean = mean(!!dplyr::sym(parameter)),
-                         logsd = log(stats::sd(!!dplyr::sym(parameter)) ),
+                         logsd = log(ifelse(dplyr::n() > 1, stats::sd(!!dplyr::sym(parameter)), 0)),
                          logsd_from_uncert = log(mean(!!dplyr::sym(parameter_se))),
+                         v_meas = mean((!!dplyr::sym(parameter_se))^2) / dplyr::n(),
                          coverage = mean(log_normalized_reads),
                          replicates = dplyr::n()) %>%
         # Helps to be conservative set a floor on what you could expect the sd to be
         # That's what the `0.025/sqrt(replicates)` does
-        dplyr::mutate(logsd = log(sqrt(exp(logsd_from_uncert)^2 + exp(logsd)^2) + 0.025/sqrt(replicates))) %>%
+        dplyr::mutate(logsd = log(sqrt(exp(logsd_from_uncert)^2 + exp(logsd)^2) + 0.025/sqrt(replicates)),
+                      meas_logse = ifelse(v_meas > 0, 0.5 * log(v_meas), -Inf)) %>%
         # dplyr::mutate(logsd = dplyr::case_when(
         #   logsd < logsd_from_uncert & logsd_from_uncert < median_uncert ~ log(sqrt(exp(logsd_from_uncert)^2 + exp(logsd)^2) + 0.025/sqrt(replicates)),
         #   .default = log(exp(logsd) + 0.025/sqrt(replicates))
         # )) %>%
-        dplyr::select(-logsd_from_uncert) %>%
+        dplyr::select(-logsd_from_uncert, -v_meas) %>%
         dplyr::mutate(se_mean = exp(logsd)/sqrt(replicates),
-                      se_logse = 1/sqrt(2*(replicates - 1)),
+                      se_logse = 1/sqrt(2*pmax(replicates - 1, 0.5)),
                       logse = log(exp(logsd)/sqrt(replicates)))
 
       # Only two possibilities: you have exclusively interaction terms
@@ -534,7 +564,7 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
         model_fit <- model_fit %>%
           dplyr::select(-replicates, -logsd) %>%
           tidyr::pivot_wider(names_from = !!mean_vars[2],
-                             values_from = c(mean, logse, coverage, se_mean, se_logse),
+                             values_from = c(mean, logse, coverage, se_mean, se_logse, meas_logse),
                              names_sep = paste0("_", mean_vars[2]))
 
 
@@ -544,7 +574,7 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
         model_fit <- model_fit %>%
           dplyr::select(-logsd, -replicates) %>%
           tidyr::pivot_wider(names_from = !!mean_vars[2:length(mean_vars)],
-                             values_from = c(mean, logse, coverage, se_mean, se_logse),
+                             values_from = c(mean, logse, coverage, se_mean, se_logse, meas_logse),
                              names_glue = paste0("{.value}_", paste(paste0(mean_vars[2:length(mean_vars)],
                                                                            "{", mean_vars[2:length(mean_vars)],"}"),
                                                                     collapse = ":") ))
@@ -558,17 +588,16 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
 
       parameter_se_col <- paste0("se_", parameter)
 
-      model_fit <- kinetics %>%
-        dplyr::group_by(dplyr::across(dplyr::all_of(features_to_analyze))) %>%
-        dplyr::do(dplyr::tibble(parameters = list(
-          fit_ezbakR_linear_model(.,
-                                  formula_mean = formula_mean,
-                                  sd_groups = sd_grouping_factors,
-                                  coverage_col = "normalized_reads",
-                                  uncertainties_col = parameter_se_col,
-                                  error_if_singular = TRUE)
-        ))) %>%
-        tidyr::unnest_wider(parameters)
+      model_fit <- fit_ezbakR_linear_model_batch(
+        kinetics = kinetics,
+        features_to_analyze = features_to_analyze,
+        parameter = parameter,
+        formula_mean = formula_mean,
+        sd_groups = sd_grouping_factors,
+        coverage_col = "normalized_reads",
+        uncertainties_col = parameter_se_col,
+        error_if_singular = error_if_singular
+      )
 
       # Add carriage return so next message is separate from progress bar
       message("")
@@ -591,76 +620,53 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
   coverage_columns <- names(model_fit)[grepl("^coverage_", names(model_fit))]
   relevant_columns <- union(sd_columns, coverage_columns)
 
-  # Step 2: Iterate and perform regression
-  regression_results <- purrr::map(covariate_names, ~ {
+  # Step 2: Fit flexible natural cubic spline + known-measurement-SE variance trend
+  model_fit <- dplyr::ungroup(model_fit)
+  use_mean_in_trend <- (type == "fractions") || (parameter == "log_kdeg")
 
+  regression_results <- lapply(covariate_names, function(cov_nm){
+    y_col <- paste0("logse_", cov_nm)
+    cov_col_nm <- paste0("coverage_", cov_nm)
+    mean_col_nm <- paste0("mean_", cov_nm)
+    meas_col_nm <- paste0("meas_logse_", cov_nm)
 
-    # If modeling fraction news, then mean absolute value of fraction new should
-    # be included in the regression. In general, this is something I would like
-    # to include, but that is difficult to include if the fraction new information
-    # is not present in the object being modeled. I could go back and get it, but
-    # that is likely a large refactor
-    if(type == "fractions"){
-
-      if(regress_se_with_abs){
-
-        formula_str <- paste("`logse_", .x, "`", " ~ `coverage_", .x, "`",
-                             " + abs(`mean_", .x, "`)", sep = "")
-
-      }else{
-
-        formula_str <- paste("`logse_", .x, "`", " ~ `coverage_", .x, "`",
-                             " + `mean_", .x, "`", sep = "")
-
-      }
-
-
-    }else if(parameter == "log_kdeg"){
-
-      formula_str <- paste("`logse_", .x, "`", " ~ `coverage_", .x, "`",
-                           " + `mean_", .x, "`", sep = "")
-
+    y_all_c <- as.numeric(model_fit[[y_col]])
+    cov_all_c <- as.numeric(model_fit[[cov_col_nm]])
+    mean_all_c <- as.numeric(model_fit[[mean_col_nm]])
+    if(type == "fractions" && regress_se_with_abs){
+      mean_all_c <- abs(mean_all_c)
+    }
+    meas_all_c <- if(meas_col_nm %in% names(model_fit)){
+      as.numeric(model_fit[[meas_col_nm]])
     }else{
-
-      formula_str <- paste("`logse_", .x, "`", " ~ `coverage_", .x, "`", sep = "")
-
+      NULL
     }
 
-    formula <- stats::as.formula(formula_str)
+    valid_idx <- which(!is.na(model_fit[[mean_col_nm]]) &
+                         is.finite(y_all_c) &
+                         is.finite(cov_all_c) &
+                         (!use_mean_in_trend | is.finite(mean_all_c)))
 
-    # Perform linear regression
-    lm_result <- stats::lm(formula, data = model_fit %>%
-                             dplyr::filter(!is.na(!!dplyr::sym(paste0("mean_", covariate_names[1])))))
+    trend_fit <- fit_ezbakR_se_trend(
+      y_logse = y_all_c[valid_idx],
+      cov_x = cov_all_c[valid_idx],
+      mean_x = if(use_mean_in_trend) mean_all_c[valid_idx] else NULL
+    )
 
-    # Return result
-    return(list(covariate = .x, lm_result = lm_result))
+    imputed_vect <- rep(NA_real_, nrow(model_fit))
+    imputed_vect[valid_idx] <- trend_fit$fitted_values
+
+    list(
+      covariate = cov_nm,
+      fitted_col = imputed_vect,
+      fit_var = trend_fit$fit_var
+    )
   })
-
   names(regression_results) <- covariate_names
 
-
-  # Iterate over the regression results to add predicted values to the dataframe
-  for(result in regression_results) {
-    # Extract the covariate name
-    covariate <- result$covariate
-
-    # Generate the fitted values using the predict function
-    fitted_values <- stats::predict(result$lm_result)
-
-    # Create the new column name
-    new_column_name <- paste("logse_", covariate, "_fit", sep = "")
-
-
-    # Need to impute NAs for those for which the covariate is not estimated
-    # for a given feature
-    notna_index <- which(!is.na(model_fit %>% dplyr::ungroup() %>% dplyr::select(!!paste0("mean_", covariate)) %>%
-                              unlist() %>% unname()))
-
-    imputed_vect <- rep(NA, times = nrow(model_fit))
-    imputed_vect[notna_index] <- fitted_values
-
-    # Add the fitted values to the dataframe as a new column
-    model_fit[[new_column_name]] <- imputed_vect
+  for(result in regression_results){
+    new_column_name <- paste0("logse_", result$covariate, "_fit")
+    model_fit[[new_column_name]] <- result$fitted_col
   }
 
 
@@ -680,18 +686,39 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
     sd_est_name <- paste0("logse_", c)
     sd_var_name <- paste0("se_logse_", c)
     fit_mean_name <- paste0("logse_", c, "_fit")
-    sd_mean_name <- paste0("se_mean_", c)
+    meas_col_name <- paste0("meas_logse_", c)
 
+    fit_mean_eff <- as.numeric(model_fit[[fit_mean_name]])
+    # Physical measurement floor on the prior target: since sd_est > meas_logse by construction,
+    # flooring fit_mean at meas_logse guarantees post_logse >= meas_logse everywhere while keeping
+    # Empirical Bayes shrinkage smooth and strictly monotone in sd_reg_factor.
+    if(meas_col_name %in% names(model_fit)){
+      meas_v <- as.numeric(model_fit[[meas_col_name]])
+      ok_floor <- is.finite(meas_v) & !is.na(fit_mean_eff)
+      if(any(ok_floor)){
+        fit_mean_eff[ok_floor] <- pmax(fit_mean_eff[ok_floor], meas_v[ok_floor])
+      }
+    }
 
-    # Regularize
-    model_fit <- model_fit %>%
-      dplyr::ungroup() %>%
-      dplyr::mutate(!!col_name := get_sd_posterior(sd_est = !!dplyr::sym(sd_est_name),
-                                                   sd_var = (!!dplyr::sym(sd_var_name)) ^ 2,
-                                                   fit_var = stats::var(regression_results[[c]]$lm_result$residuals),
-                                                   fit_mean = !!dplyr::sym(fit_mean_name),
-                                                   conservative = conservative)) %>%
-      dplyr::mutate(!!natural_col_name := exp((!!dplyr::sym(col_name))))
+    post_logse <- get_sd_posterior(
+      n = sd_reg_factor,
+      sd_est = model_fit[[sd_est_name]],
+      sd_var = (model_fit[[sd_var_name]]) ^ 2,
+      fit_var = regression_results[[c]]$fit_var,
+      fit_mean = fit_mean_eff,
+      conservative = conservative
+    )
+
+    if(meas_col_name %in% names(model_fit)){
+      meas_v <- as.numeric(model_fit[[meas_col_name]])
+      ok_floor2 <- is.finite(meas_v) & !is.na(post_logse)
+      if(any(ok_floor2)){
+        post_logse[ok_floor2] <- pmax(post_logse[ok_floor2], meas_v[ok_floor2])
+      }
+    }
+
+    model_fit[[col_name]] <- post_logse
+    model_fit[[natural_col_name]] <- exp(post_logse)
 
     mean_est <- paste0("mean_", c)
     coverage_est <- paste0("coverage_", c)
@@ -771,6 +798,19 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
   # Save
   obj[['averages']][[avg_vect]] <- dplyr::as_tibble(final_output)
 
+  if(single_level_mean){
+    design_matrix_meta <- matrix(1,
+                                 nrow = nrow(metadf),
+                                 ncol = length(covariate_names),
+                                 dimnames = list(as.character(metadf$sample),
+                                                 covariate_names))
+  }else if(exists("X", inherits = FALSE) && all(covariate_names %in% colnames(X))){
+    design_matrix_meta <- X[, covariate_names, drop = FALSE]
+    rownames(design_matrix_meta) <- as.character(metadf$sample)
+  }else{
+    design_matrix_meta <- NULL
+  }
+
   # Save metadata
   obj[['metadata']][['averages']][[avg_vect]] <- list(features = features_to_analyze,
                                                       parameter = parameter,
@@ -780,6 +820,11 @@ AverageAndRegularize <- function(obj, features = NULL, parameter = "log_kdeg",
                                                       kstrat = kstrat,
                                                       populations = populations,
                                                       fraction_design = fraction_design,
+                                                      design_cor = design_cor,
+                                                      design_matrix = design_matrix_meta,
+                                                      source_type = type,
+                                                      source_table = param_name,
+                                                      convert_tl_to_factor = convert_tl_to_factor,
                                                       repeatID = repeatID)
 
 
@@ -811,13 +856,14 @@ checkSingleLevelFactors <- function(formula, data) {
   # Initialize a vector to keep track of single-level factors
   singleLevelFactors <- logical(length = 0)
 
-  # Loop through each variable to check if it's a factor present
-  # in the data with only one level
+  # Loop through each variable to check if it's a factor or character present
+  # in the data with only one unique level
   for (var in variables) {
 
-    if (var %in% names(data) && is.factor(data[[var]])) {
+    if (var %in% names(data) && (is.factor(data[[var]]) || is.character(data[[var]]))) {
 
-      if (length(levels(data[[var]])) == 1) {
+      n_lvls <- if(is.factor(data[[var]])) length(unique(as.character(data[[var]]))) else length(unique(data[[var]]))
+      if (n_lvls <= 1) {
 
         singleLevelFactors <- c(singleLevelFactors, TRUE)
 
@@ -848,13 +894,13 @@ get_sd_posterior <- function(n = 1, sd_est, sd_var,
 
 
 
-  if(fit_var <= 0){
+  if(is.na(fit_var) || fit_var <= 0){
     fit_var <- fit_var_min
   }
 
 
-  denom <- (n/sd_var + 1/fit_var)
-  num <- sd_est/sd_var + fit_mean/fit_var
+  denom <- (1/sd_var + n/fit_var)
+  num <- sd_est/sd_var + (n*fit_mean)/fit_var
 
   if(conservative){
 
@@ -1119,17 +1165,34 @@ CompareParameters <- function(obj, design_factor, reference, experimental,
 
   if(strategy == "contrast"){
 
-    ref_mean <- paste0("mean_", design_factor, reference)
-    ref_sd <- paste0("sd_", design_factor, reference, "_posterior")
-    ref_cov <- paste0("coverage_", design_factor, reference)
+    ref_param <- paste0(design_factor, reference)
+    exp_param <- paste0(design_factor, experimental)
 
-    exp_mean <- paste0("mean_", design_factor, experimental)
-    exp_sd <- paste0("sd_", design_factor, experimental, "_posterior")
-    exp_cov <- paste0("coverage_", design_factor, experimental)
+    ref_mean <- paste0("mean_", ref_param)
+    ref_sd <- paste0("sd_", ref_param, "_posterior")
+    ref_cov <- paste0("coverage_", ref_param)
+
+    exp_mean <- paste0("mean_", exp_param)
+    exp_sd <- paste0("sd_", exp_param, "_posterior")
+    exp_cov <- paste0("coverage_", exp_param)
+
+    design_cor <- obj[["metadata"]][[type]][[averages_name]][["design_cor"]]
+    if(!is.null(design_cor) &&
+       all(c(ref_param, exp_param) %in% rownames(design_cor)) &&
+       all(c(ref_param, exp_param) %in% colnames(design_cor))){
+      rho <- design_cor[ref_param, exp_param]
+      if(!is.finite(rho)) rho <- 0
+    }else{
+      rho <- 0
+    }
 
     comparison <- parameter_est %>%
       dplyr::mutate(difference = !!dplyr::sym(exp_mean) - !!dplyr::sym(ref_mean),
-                    uncertainty = sqrt( (!!dplyr::sym(ref_sd))^2 + (!!dplyr::sym(exp_sd))^2 ),
+                    uncertainty = sqrt(pmax(
+                      (!!dplyr::sym(ref_sd))^2 + (!!dplyr::sym(exp_sd))^2 -
+                        2 * rho * (!!dplyr::sym(ref_sd)) * (!!dplyr::sym(exp_sd)),
+                      1e-12
+                    )),
                     stat = difference/uncertainty,
                     pval = 2*stats::pnorm(-abs(stat)),
                     avg_coverage = ((!!dplyr::sym(ref_cov)) + (!!dplyr::sym(exp_cov))) / 2) %>%
@@ -1205,18 +1268,47 @@ CompareParameters <- function(obj, design_factor, reference, experimental,
     par_se <- paste0("se_", parameter)
 
 
+    # Inverse-variance weighted mean and SE across matching rows
+    ivw_mean <- function(vals, ses) {
+      keep <- !is.na(vals) & !is.na(ses)
+      vals <- vals[keep]
+      ses <- ses[keep]
+      if(length(vals) == 0) return(NA_real_)
+      if(any(ses <= 0)){
+        return(mean(vals[ses <= 0]))
+      }
+      w <- 1 / (ses^2)
+      stats::weighted.mean(vals, w = w)
+    }
+
+    ivw_se <- function(vals, ses) {
+      keep <- !is.na(vals) & !is.na(ses)
+      ses <- ses[keep]
+      if(length(ses) == 0) return(NA_real_)
+      if(any(ses <= 0)) return(0)
+      sqrt(1 / sum(1 / (ses^2)))
+    }
+
     # Calculate the differences for each unique set of feature values
     comparison <- parameter_est %>%
       dplyr::group_by(dplyr::across(dplyr::all_of(features_to_analyze))) %>%
       dplyr::summarise(
-        ref_par = stats::weighted.mean( (!!dplyr::sym(parameter))[!!create_filter_expr(design_factors, reference_list)],
-                                w = (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, reference_list)],
-                                na.rm = TRUE),
-        exp_par = stats::weighted.mean( (!!dplyr::sym(parameter))[!!create_filter_expr(design_factors, experimental_list)],
-                                w = (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, experimental_list)],
-                                na.rm = TRUE),
-        ref_se = sqrt(sum( ( (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, reference_list)])^2 )),
-        exp_se = sqrt(sum( ( (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, experimental_list)])^2 )),
+        ref_par = ivw_mean(
+          (!!dplyr::sym(parameter))[!!create_filter_expr(design_factors, reference_list)],
+          (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, reference_list)]
+        ),
+        exp_par = ivw_mean(
+          (!!dplyr::sym(parameter))[!!create_filter_expr(design_factors, experimental_list)],
+          (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, experimental_list)]
+        ),
+        ref_se = ivw_se(
+          (!!dplyr::sym(parameter))[!!create_filter_expr(design_factors, reference_list)],
+          (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, reference_list)]
+        ),
+        exp_se = ivw_se(
+          (!!dplyr::sym(parameter))[!!create_filter_expr(design_factors, experimental_list)],
+          (!!dplyr::sym(par_se))[!!create_filter_expr(design_factors, experimental_list)]
+        )
       ) %>%
       dplyr::mutate(
         difference = exp_par - ref_par,
@@ -1335,8 +1427,6 @@ CompareParameters <- function(obj, design_factor, reference, experimental,
                                                             experimental = experimental,
                                                             param_name = param_name,
                                                             param_function = param_function,
-                                                            features = features_to_analyze,
-                                                            parameter = parameter,
                                                             cstrat = strategy,
                                                             normalize_by_median = normalize_by_median,
                                                             repeatID = repeatID)
@@ -1355,49 +1445,61 @@ CompareParameters <- function(obj, design_factor, reference, experimental,
 
 
 
-fit_ezbakR_linear_model <- function(data, formula_mean, sd_groups,
+fit_ezbakR_linear_model <- function(data, parameter, formula_mean, sd_groups,
                                     coverage_col,
                                     uncertainties_col,
                                     error_if_singular = TRUE){
 
-  parameter <- fsvector <- NULL
-
-
   fit <- stats::lm(formula_mean, data,
             singular.ok = !error_if_singular)
 
-  means <- summary(fit)$coef[,"Estimate"]
+  coefs <- stats::coef(fit)
+  non_aliased <- !is.na(coefs)
+  means <- coefs[non_aliased]
   names(means) <- paste0("mean_", names(means))
 
+  X_full <- stats::model.matrix(fit)
+  X <- X_full[, non_aliased, drop = FALSE]
+  xtx_inv <- solve(t(X) %*% X)
+  u_vec <- as.numeric(data[[uncertainties_col]])
+  M_sq_1 <- (X %*% xtx_inv)^2
+  vce_meas_1 <- as.vector(crossprod(M_sq_1, u_vec * u_vec))
+  meas_ses <- ifelse(vce_meas_1 > 0, 0.5 * log(vce_meas_1), -Inf)
+  names(meas_ses) <- paste0("meas_logse_", colnames(X))
 
   if(is.null(sd_groups)){
 
     # My version of robust se estimation: add parameter uncertainty to avoid underestimation
     # I like to be conservative in bioinformatics, because there are always unaccounted
     # for sources of variance.
-    X <- stats::model.matrix(fit)
-    s2 <- stats::sigma(fit)^2 + data[[uncertainties_col]]^2 + (0.05^2)/(nrow(data)/ncol(X))
-    vce <- solve(t(X) %*% X) %*% (t(X) %*% (s2*diag(nrow(data))) %*% X) %*% solve(t(X) %*% X)
-    ses <- log(sqrt(diag(vce)))
-
+    sig_fit <- stats::sigma(fit)
+    if(!is.finite(sig_fit)) sig_fit <- 0
+    s2 <- sig_fit^2 + data[[uncertainties_col]]^2 + (0.05^2)/(nrow(data)/ncol(X))
+    vce <- xtx_inv %*% (t(X) %*% (s2*diag(nrow(data))) %*% X) %*% xtx_inv
+    ses <- log(sqrt(pmax(diag(vce), 1e-16)))
+    names(ses) <- colnames(X)
 
     # Standard errors in the standard error. Accuracy of this is not super important
     # as it only slighly influences the strength of regularization and nothing else.
     # Result is delta approximation for log(standard devitation)
-    replicates <- colSums(X)
-    se_logses <- 1/sqrt(2*replicates - 1)
-    names(se_logses) <- paste0("se_logse_", names(se_logses))
+    df_res <- max(nrow(X) - ncol(X), 0.5)
+    eff_reps <- colSums(X != 0)
+    eff_df <- ifelse(colSums(X < 0) == 0 & eff_reps > 1,
+                     pmax(eff_reps - 1, 0.5),
+                     df_res)
+    se_logses <- 1/sqrt(2 * eff_df)
+    names(se_logses) <- paste0("se_logse_", colnames(X))
 
     # Get average coverage for regression model
     coverage <- rep(log10(mean(data[[coverage_col]])),
                     times = length(ses))
 
     # Give informative names to output
-    names(coverage) <- paste0("coverage_", names(ses))
-    names(ses) <- paste0("logse_", names(ses))
+    names(coverage) <- paste0("coverage_", colnames(X))
+    names(ses) <- paste0("logse_", colnames(X))
 
     estimates <- c(means,
-                   ses, coverage, se_logses)
+                   ses, coverage, se_logses, meas_ses)
 
   }else{
 
@@ -1405,32 +1507,35 @@ fit_ezbakR_linear_model <- function(data, formula_mean, sd_groups,
     sds <- data %>%
       dplyr::group_by(dplyr::across(dplyr::all_of(sd_groups))) %>%
       dplyr::mutate(group_sd = stats::sd(!!dplyr::sym(parameter)),
-             group_coverage = log10(mean(!!dplyr::sym(coverage_col))))
+             group_coverage = log10(mean(!!dplyr::sym(coverage_col)))) %>%
+      dplyr::ungroup()
 
     # Robust standard errors
-    X <- stats::model.matrix(fit)
-    s2 <- sds$group_sd^2 + data[[uncertainties_col]]^2 #+ (0.025^2)/(nrow(data)/ncol(X))
-    vce <- solve(t(X) %*% X) %*% (t(X) %*% (s2*diag(nrow(data))) %*% X) %*% solve(t(X) %*% X)
-    ses <- log(sqrt(diag(vce)))
-    names(ses) <- paste0("logse_", names(ses))
+    grp_sd_clean <- ifelse(is.na(sds$group_sd), 0, sds$group_sd)
+    s2 <- grp_sd_clean^2 + data[[uncertainties_col]]^2 + (0.025^2)/(nrow(data)/ncol(X))
+    vce <- xtx_inv %*% (t(X) %*% (s2*diag(nrow(data))) %*% X) %*% xtx_inv
+    ses <- log(sqrt(pmax(diag(vce), 1e-16)))
+    names(ses) <- paste0("logse_", colnames(X))
 
     # Standard errors in the standard error. Accuracy of this is not super important
     # as it only slighly influences the strength of regularization and nothing else.
     # Result is delta approximation for log(standard devitation)
-    replicates <- colSums(X)
-    se_logses <- 1/sqrt(2*replicates - 1)
-    names(se_logses) <- paste0("se_logse_", names(se_logses))
+    eff_reps <- colSums(X != 0)
+    se_logses <- 1/sqrt(2 * pmax(eff_reps - 1, 0.5))
+    names(se_logses) <- paste0("se_logse_", colnames(X))
 
 
-    # Idea: Average coverages over group presence in each's parameter column of design
-    # matrix.
-    coverages <- t(X) %*% matrix(sds$group_coverage, nrow = nrow(data))
-    coverages <- coverages / replicates
-    rownames(coverages) <- paste0("coverage_", rownames(coverages))
+    # Idea: Average coverages over group presence in each parameter column of design matrix
+    weights_abs <- abs(X)
+    denom_cov <- colSums(weights_abs)
+    denom_cov[denom_cov == 0] <- 1
+    coverages <- as.vector(t(weights_abs) %*% matrix(sds$group_coverage, nrow = nrow(data))) / denom_cov
+    names(coverages) <- paste0("coverage_", colnames(X))
 
     estimates <- c(means, ses,
-                   coverages[,1],
-                   se_logses)
+                   coverages,
+                   se_logses,
+                   meas_ses)
 
   }
 
@@ -1454,5 +1559,335 @@ interaction_only <- function(formula) {
   }))
 
   return(all_interactions_or_no_intercept)
+}
+
+
+# Vectorized batch OLS + heteroskedastic sandwich variance solver across all features
+fit_ezbakR_linear_model_batch <- function(kinetics,
+                                          features_to_analyze,
+                                          parameter,
+                                          formula_mean,
+                                          sd_groups,
+                                          coverage_col,
+                                          uncertainties_col,
+                                          error_if_singular = TRUE){
+
+  # Preserve exact dplyr::group_by feature ordering
+  grouped_kin <- dplyr::group_by(kinetics, dplyr::across(dplyr::all_of(features_to_analyze)))
+  feat_keys <- dplyr::group_keys(grouped_kin)
+  grp_rows <- dplyr::group_rows(grouped_kin)
+  G <- nrow(feat_keys)
+
+  if(G == 0L){
+    return(dplyr::as_tibble(feat_keys))
+  }
+
+  u_samples <- unique(kinetics$sample)
+  n_u_samps <- length(u_samples)
+  samp_idx_all <- match(kinetics$sample, u_samples)
+  y_all <- as.numeric(kinetics[[parameter]])
+  u_all <- as.numeric(kinetics[[uncertainties_col]])
+  c_all <- as.numeric(kinetics[[coverage_col]])
+  finite_row <- is.finite(y_all) & is.finite(u_all) & is.finite(c_all)
+
+  # Classify each feature into a sample-presence pattern (fast path when rectangular)
+  lens <- lengths(grp_rows)
+  all_complete <- all(lens == n_u_samps) && all(finite_row)
+
+  solve_block <- function(feat_indices, ordered_row_mat){
+    S_p <- nrow(ordered_row_mat)
+    G_p <- ncol(ordered_row_mat)
+
+    df1 <- kinetics[ordered_row_mat[, 1L], , drop = FALSE]
+    df1[[parameter]] <- y_all[ordered_row_mat[, 1L]]
+
+    fit1 <- stats::lm(formula_mean, df1, singular.ok = !error_if_singular)
+    coefs1 <- stats::coef(fit1)
+    non_aliased <- !is.na(coefs1)
+    X_full <- stats::model.matrix(fit1)
+    X <- X_full[, non_aliased, drop = FALSE]
+    P <- ncol(X)
+    cnames <- colnames(X)
+
+    xtx_inv <- solve(crossprod(X))
+    proj <- tcrossprod(xtx_inv, X)        # P x S_p
+    M_sq <- (X %*% xtx_inv)^2             # S_p x P
+
+    flat_idx <- as.vector(ordered_row_mat)
+    Y <- matrix(y_all[flat_idx], nrow = S_p, ncol = G_p)
+    U <- matrix(u_all[flat_idx], nrow = S_p, ncol = G_p)
+    C_mat <- matrix(c_all[flat_idx], nrow = S_p, ncol = G_p)
+
+    B_hat <- proj %*% Y                   # P x G_p
+    means_mat <- t(B_hat)                 # G_p x P
+
+    if(is.null(sd_groups)){
+      df_r <- S_p - P
+      if(df_r > 0L){
+        E <- Y - X %*% B_hat
+        sig2 <- colSums(E * E) / df_r
+        sig2[!is.finite(sig2)] <- 0
+      }else{
+        sig2 <- rep(0, G_p)
+      }
+
+      S2 <- matrix(rep(sig2, each = S_p), nrow = S_p, ncol = G_p) +
+        U * U + (0.05^2) / (S_p / P)
+      vce_diag <- crossprod(M_sq, S2)     # P x G_p
+      ses_mat <- log(sqrt(pmax(t(vce_diag), 1e-16)))
+
+      df_res <- max(S_p - P, 0.5)
+      eff_reps <- colSums(X != 0)
+      eff_df <- ifelse(colSums(X < 0) == 0 & eff_reps > 1,
+                       pmax(eff_reps - 1, 0.5),
+                       df_res)
+      se_logses <- 1 / sqrt(2 * eff_df)
+      se_logse_mat <- matrix(rep(se_logses, each = G_p), nrow = G_p, ncol = P)
+
+      cov_vec <- log10(colMeans(C_mat))
+      cov_mat <- matrix(rep(cov_vec, times = P), nrow = G_p, ncol = P)
+
+    }else{
+      sd_df <- df1[, sd_groups, drop = FALSE]
+      sd_key_df <- dplyr::group_by(sd_df, dplyr::across(dplyr::all_of(sd_groups)))
+      sd_rows <- dplyr::group_rows(sd_key_df)
+      K_sd <- length(sd_rows)
+      sd_grp_id <- integer(S_p)
+      for(k in seq_len(K_sd)) sd_grp_id[sd_rows[[k]]] <- k
+      n_sd <- lengths(sd_rows)
+
+      mean_Y_sd <- rowsum(Y, sd_grp_id, reorder = FALSE) / n_sd
+      diff_Y <- Y - mean_Y_sd[sd_grp_id, , drop = FALSE]
+      var_Y_sd <- rowsum(diff_Y * diff_Y, sd_grp_id, reorder = FALSE) / pmax(n_sd - 1L, 1L)
+      if(any(n_sd <= 1L)){
+        var_Y_sd[n_sd <= 1L, ] <- 0
+      }
+      grp_sd2 <- var_Y_sd[sd_grp_id, , drop = FALSE]
+
+      S2 <- grp_sd2 + U * U + (0.025^2) / (S_p / P)
+      vce_diag <- crossprod(M_sq, S2)
+      ses_mat <- log(sqrt(pmax(t(vce_diag), 1e-16)))
+
+      eff_reps <- colSums(X != 0)
+      se_logses <- 1 / sqrt(2 * pmax(eff_reps - 1, 0.5))
+      se_logse_mat <- matrix(rep(se_logses, each = G_p), nrow = G_p, ncol = P)
+
+      mean_C_sd <- rowsum(C_mat, sd_grp_id, reorder = FALSE) / n_sd
+      grp_cov <- log10(mean_C_sd)[sd_grp_id, , drop = FALSE]
+      weights_abs <- abs(X)
+      denom_cov <- colSums(weights_abs)
+      denom_cov[denom_cov == 0] <- 1
+      cov_mat <- t(crossprod(weights_abs, grp_cov) / denom_cov)
+    }
+
+    vce_meas_diag <- crossprod(M_sq, U * U) # P x G_p
+    tv_meas <- t(vce_meas_diag)             # G_p x P
+    meas_ses_mat <- ifelse(tv_meas > 0, 0.5 * log(tv_meas), -Inf)
+
+    colnames(means_mat) <- paste0("mean_", cnames)
+    colnames(ses_mat) <- paste0("logse_", cnames)
+    colnames(cov_mat) <- paste0("coverage_", cnames)
+    colnames(se_logse_mat) <- paste0("se_logse_", cnames)
+    colnames(meas_ses_mat) <- paste0("meas_logse_", cnames)
+
+    dplyr::bind_cols(
+      feat_keys[feat_indices, , drop = FALSE],
+      dplyr::as_tibble(means_mat),
+      dplyr::as_tibble(ses_mat),
+      dplyr::as_tibble(cov_mat),
+      dplyr::as_tibble(se_logse_mat),
+      dplyr::as_tibble(meas_ses_mat)
+    )
+  }
+
+  if(all_complete){
+    flat_rows <- unlist(grp_rows, use.names = FALSE)
+    s_mat <- matrix(samp_idx_all[flat_rows], nrow = n_u_samps, ncol = G)
+    r_mat <- matrix(flat_rows, nrow = n_u_samps, ncol = G)
+    # Check if every column already has samples 1..n_u_samps without duplicates
+    if(identical(s_mat[, 1L], seq_len(n_u_samps)) &&
+       all(s_mat == seq_len(n_u_samps))){
+      return(solve_block(seq_len(G), r_mat))
+    }
+    # Sort each column by sample_idx if unique
+    no_dups <- all(apply(s_mat, 2L, anyDuplicated) == 0L)
+    if(no_dups){
+      # Vectorized bucket sort across all G columns: row = sample_idx, col = feature_id
+      ordered_r <- matrix(0L, nrow = n_u_samps, ncol = G)
+      ordered_r[cbind(as.vector(s_mat), rep(seq_len(G), each = n_u_samps))] <- flat_rows
+      return(solve_block(seq_len(G), ordered_r))
+    }
+  }
+
+  # General path: group features by sorted unique sample_idx signature; fallback on weird groups
+  sigs <- character(G)
+  ordered_rows_list <- vector("list", G)
+  fallback_feats <- integer(0)
+
+  for(g in seq_len(G)){
+    r_g <- grp_rows[[g]]
+    if(!all(finite_row[r_g])){
+      fallback_feats <- c(fallback_feats, g)
+      next
+    }
+    s_g <- samp_idx_all[r_g]
+    if(anyDuplicated(s_g) > 0L){
+      fallback_feats <- c(fallback_feats, g)
+      next
+    }
+    ord <- order(s_g)
+    r_ord <- r_g[ord]
+    s_ord <- s_g[ord]
+    ordered_rows_list[[g]] <- r_ord
+    sigs[g] <- paste(s_ord, collapse = ",")
+  }
+
+  valid_feats <- setdiff(seq_len(G), fallback_feats)
+  out_blocks <- list()
+
+  if(length(valid_feats) > 0L){
+    pat_groups <- split(valid_feats, sigs[valid_feats])
+    for(fg in pat_groups){
+      r_mat <- do.call(cbind, ordered_rows_list[fg])
+      out_blocks[[length(out_blocks) + 1L]] <- solve_block(fg, r_mat)
+    }
+  }
+
+  if(length(fallback_feats) > 0L){
+    fb_list <- lapply(fallback_feats, function(g){
+      sub_df <- kinetics[grp_rows[[g]], , drop = FALSE]
+      ests <- fit_ezbakR_linear_model(
+        data = sub_df,
+        parameter = parameter,
+        formula_mean = formula_mean,
+        sd_groups = sd_groups,
+        coverage_col = coverage_col,
+        uncertainties_col = uncertainties_col,
+        error_if_singular = error_if_singular
+      )
+      dplyr::bind_cols(feat_keys[g, , drop = FALSE], dplyr::as_tibble(ests))
+    })
+    out_blocks <- c(out_blocks, fb_list)
+  }
+
+  combined <- dplyr::bind_rows(out_blocks)
+  # Restore exact feat_keys row order
+  combined_order <- c(unlist(if(length(valid_feats) > 0L) split(valid_feats, sigs[valid_feats]) else list(),
+                             use.names = FALSE),
+                      fallback_feats)
+  inv_perm <- integer(G)
+  inv_perm[combined_order] <- seq_len(G)
+  combined[inv_perm, , drop = FALSE]
+}
+
+
+# Pure base-R natural cubic regression spline basis (Hastie et al. ESL Eq. 5.4-5.5; zero deps)
+ns_basis_ez <- function(x, df = 4L){
+  n <- length(x)
+  if(n == 0L || df <= 0L) return(matrix(0, nrow = n, ncol = 0L))
+  sd_x <- stats::sd(x)
+  if(!is.finite(sd_x) || sd_x <= 1e-12){
+    return(matrix(0, nrow = n, ncol = 0L))
+  }
+  xs <- (x - mean(x)) / sd_x
+  n_uniq <- length(unique(xs))
+  df_eff <- min(as.integer(df), max(1L, n_uniq - 1L))
+  if(df_eff <= 1L){
+    return(matrix(xs, nrow = n, ncol = 1L))
+  }
+
+  probs <- seq(0.02, 0.98, length.out = df_eff + 1L)
+  knots <- sort(unique(as.numeric(stats::quantile(xs, probs = probs, names = FALSE))))
+  if(length(knots) < 3L){
+    knots <- sort(unique(as.numeric(stats::quantile(xs,
+                                                    probs = seq(0, 1, length.out = df_eff + 1L),
+                                                    names = FALSE))))
+  }
+  K <- length(knots)
+  if(K < 3L){
+    return(matrix(xs, nrow = n, ncol = 1L))
+  }
+
+  k_K <- knots[K]
+  k_Km1 <- knots[K - 1L]
+  tp_K <- pmax(xs - k_K, 0)^3
+  d_Km1 <- (pmax(xs - k_Km1, 0)^3 - tp_K) / (k_K - k_Km1)
+
+  B <- matrix(0, nrow = n, ncol = K - 1L)
+  B[, 1L] <- xs
+  for(m in seq_len(K - 2L)){
+    d_m <- (pmax(xs - knots[m], 0)^3 - tp_K) / (k_K - knots[m])
+    B[, m + 1L] <- d_m - d_Km1
+  }
+  B
+}
+
+
+# Fast QR-based flexible natural cubic spline variance-trend regression on (coverage, mean)
+fit_ezbakR_se_trend <- function(y_logse, cov_x, mean_x = NULL){
+  n_obs <- length(y_logse)
+  if(n_obs == 0L){
+    return(list(fitted_values = numeric(0), fit_var = 0))
+  }
+  if(n_obs == 1L){
+    return(list(fitted_values = y_logse, fit_var = 0))
+  }
+
+  has_mean <- !is.null(mean_x) && length(mean_x) == n_obs &&
+    is.finite(stats::sd(mean_x)) && stats::sd(mean_x) > 1e-12
+
+  blocks <- list(matrix(1, nrow = n_obs, ncol = 1L))
+
+  if(n_obs < 40L){
+    # Small-sample regime: linear in coverage + 2-df spline in mean for U-shaped dynamic range
+    blocks[[length(blocks) + 1L]] <- ns_basis_ez(cov_x, df = 1L)
+    if(has_mean && n_obs >= 15L){
+      blocks[[length(blocks) + 1L]] <- ns_basis_ez(mean_x, df = 2L)
+    }else if(has_mean){
+      blocks[[length(blocks) + 1L]] <- ns_basis_ez(mean_x, df = 1L)
+    }
+  }else if(n_obs < 150L){
+    blocks[[length(blocks) + 1L]] <- ns_basis_ez(cov_x, df = 2L)
+    if(has_mean) blocks[[length(blocks) + 1L]] <- ns_basis_ez(mean_x, df = 2L)
+  }else if(n_obs < 500L){
+    blocks[[length(blocks) + 1L]] <- ns_basis_ez(cov_x, df = 3L)
+    if(has_mean){
+      blocks[[length(blocks) + 1L]] <- ns_basis_ez(mean_x, df = 3L)
+      bc2 <- ns_basis_ez(cov_x, df = 2L)
+      bm2 <- ns_basis_ez(mean_x, df = 2L)
+      if(ncol(bc2) > 0L && ncol(bm2) > 0L){
+        for(i in seq_len(ncol(bc2))){
+          for(j in seq_len(ncol(bm2))){
+            blocks[[length(blocks) + 1L]] <- matrix(bc2[, i] * bm2[, j], ncol = 1L)
+          }
+        }
+      }
+    }
+  }else{
+    blocks[[length(blocks) + 1L]] <- ns_basis_ez(cov_x, df = 4L)
+    if(has_mean){
+      blocks[[length(blocks) + 1L]] <- ns_basis_ez(mean_x, df = 4L)
+      bc2 <- ns_basis_ez(cov_x, df = 2L)
+      bm2 <- ns_basis_ez(mean_x, df = 2L)
+      if(ncol(bc2) > 0L && ncol(bm2) > 0L){
+        for(i in seq_len(ncol(bc2))){
+          for(j in seq_len(ncol(bm2))){
+            blocks[[length(blocks) + 1L]] <- matrix(bc2[, i] * bm2[, j], ncol = 1L)
+          }
+        }
+      }
+    }
+  }
+
+  X_des <- do.call(cbind, blocks)
+  qr_fit <- stats::lm.fit(x = X_des, y = y_logse)
+  resid_v <- qr_fit$residuals
+  df_res <- max(n_obs - qr_fit$rank, 1L)
+  fit_var <- sum(resid_v * resid_v) / df_res
+
+  list(
+    fitted_values = as.numeric(qr_fit$fitted.values),
+    fit_var = fit_var
+  )
 }
 

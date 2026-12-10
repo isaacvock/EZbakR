@@ -12,7 +12,7 @@
 #' systems models, comparisons, etc.
 #'
 #' The input to `EZget()` is 1) the type of table you want to get ("fractions",
-#' "kinetics", "averages", "comparisons", or "dynamics") and 2) the metadata necessary
+#' "kinetics", "averages", "comparisons", "dynamics", "gof", or "gof_residuals") and 2) the metadata necessary
 #' to uniquely specify the table of interest. Above, every available piece of metadata
 #' that can be specified for this purpose is documented. You only need to specify the
 #' minimum information necessary. For example, if you would like to get a "fractions"
@@ -108,6 +108,9 @@
 #' @param deconvolved Only relevant if type == "fractions". Boolean that is TRUE if
 #' fractions table is result of performing multi-feature deconvolution with
 #' `DeconvolveFractions()`.
+#' @param source_type Relevant if `type` is "gof", "gof_residuals", "averages", or "dynamics".
+#' Upstream table class ("averages", "dynamics", "kinetics", or "fractions") used to generate the table.
+#' @param source_table Name of the specific upstream table used to generate the table of interest.
 #' @param returnNameOnly If TRUE, then only the names of tables that passed your
 #' search criteria will be returned. Else, the single table passing your search
 #' criteria will be returned. If there is more than one table that passes your
@@ -156,7 +159,8 @@
 #' @export
 EZget <- function(obj,
                   type = c("fractions", "kinetics", "readcounts",
-                           "averages", "comparisons", "dynamics"),
+                           "averages", "comparisons", "dynamics",
+                           "gof", "gof_residuals"),
                   features = NULL,
                   populations = NULL,
                   fraction_design = NULL,
@@ -184,6 +188,8 @@ EZget <- function(obj,
                   graph = NULL,
                   normalize_by_median = NULL,
                   deconvolved = NULL,
+                  source_type = NULL,
+                  source_table = NULL,
                   returnNameOnly = FALSE,
                   exactMatch = FALSE,
                   alwaysCheck = FALSE){
@@ -212,6 +218,20 @@ EZget <- function(obj,
   }
 
   metadata <- obj[['metadata']][[type]]
+
+  if(length(metadata) == 0){
+
+    if(returnNameOnly){
+
+      return(NULL)
+
+    }else{
+
+      stop("No tables fit your search criterion!")
+
+    }
+
+  }
 
 
 
@@ -290,7 +310,7 @@ EZget <- function(obj,
     lm <- length(metadata)
     possible_tables_fd <- c()
 
-    for(m in 1:lm){
+    for(m in seq_len(lm)){
 
       fd_subject <- metadata[[m]][['fraction_design']]
 
@@ -433,7 +453,7 @@ EZget <- function(obj,
   if(!is.null(feature_lengths)){
 
     possible_tables_f <- exact_ezsearch(metadata,
-                                        query = scale_factors,
+                                        query = feature_lengths,
                                         object = "feature_lengths")
 
 
@@ -495,7 +515,7 @@ EZget <- function(obj,
   if(!is.null(repeatID)){
 
     possible_tables_rep <- exact_ezsearch(metadata,
-                                          query = repeatID,
+                                          query = as.numeric(repeatID),
                                           object = "repeatID")
 
     possible_tables <- intersect(possible_tables, possible_tables_rep)
@@ -602,6 +622,26 @@ EZget <- function(obj,
 
     possible_tables <- intersect(possible_tables, possible_tables_m)
 
+
+  }
+
+  if(!is.null(source_type)){
+
+    possible_tables_st <- exact_ezsearch(metadata,
+                                         source_type,
+                                         "source_type")
+
+    possible_tables <- intersect(possible_tables, possible_tables_st)
+
+  }
+
+  if(!is.null(source_table)){
+
+    possible_tables_stb <- exact_ezsearch(metadata,
+                                          source_table,
+                                          "source_table")
+
+    possible_tables <- intersect(possible_tables, possible_tables_stb)
 
   }
 
@@ -727,7 +767,8 @@ exact_ezsearch <- function(metadata,
 decide_output <- function(obj, proposed_name,
                           type = c("fractions", "kinetics",
                                    "readcounts", "averages",
-                                   "comparisons", "dynamics"),
+                                   "comparisons", "dynamics",
+                                   "gof", "gof_residuals"),
                           overwrite = TRUE,
                           ...){
 
@@ -820,6 +861,81 @@ logit <- function(x) stats::qlogis(x)
 inv_logit <- function(x) stats::plogis(x)
 
 
+# Smooth posterior standard error from asymmetric 95% Wilks profile CIs + prior SD.
+# Combines each directional likelihood precision (s_lo^-2, s_hi^-2) with prior
+# precision (prior_sd^-2) without piecewise jumps at boundary cutoffs.
+posterior_se_from_ci <- function(est,
+                                 ci_lo,
+                                 ci_hi,
+                                 prior_sd,
+                                 se_min = 0,
+                                 se_min_lo = se_min,
+                                 se_min_hi = se_min,
+                                 z = stats::qnorm(0.975)){
+  n_el <- length(est)
+  if(n_el == 0L) return(numeric(0))
+  prior_sd <- rep_len(as.numeric(prior_sd), n_el)
+  se_min_lo <- pmax(rep_len(as.numeric(se_min_lo), n_el), 0)
+  se_min_hi <- pmax(rep_len(as.numeric(se_min_hi), n_el), 0)
+
+  s_lo <- ifelse(is.finite(ci_lo) & is.finite(est),
+                 pmax((est - ci_lo) / z, se_min_lo),
+                 Inf)
+  s_hi <- ifelse(is.finite(ci_hi) & is.finite(est),
+                 pmax((ci_hi - est) / z, se_min_hi),
+                 Inf)
+
+  r_lo <- ifelse(is.infinite(s_lo), 0, prior_sd / pmax(s_lo, 1e-15))
+  r_hi <- ifelse(is.infinite(s_hi), 0, prior_sd / pmax(s_hi, 1e-15))
+
+  s_lo_post <- prior_sd / sqrt(1 + r_lo * r_lo)
+  s_hi_post <- prior_sd / sqrt(1 + r_hi * r_hi)
+
+  0.5 * (s_lo_post + s_hi_post)
+}
+
+
+# Per-sample Empirical Bayes prior SD calibration on a log-kinetic parameter scale
+# (e.g. log_kdeg or log_TILAC_ratio) from well-measured interior features.
+calibrate_logk_prior_sd <- function(sample_vec,
+                                    est,
+                                    ci_lo,
+                                    ci_hi,
+                                    default_sd = 1.2,
+                                    sd_min = 1.0,
+                                    sd_max = 2.0,
+                                    z = stats::qnorm(0.975)){
+  n_el <- length(est)
+  if(n_el == 0L) return(numeric(0))
+  out <- rep(default_sd, n_el)
+  u_samps <- unique(sample_vec)
+
+  for(s in u_samps){
+    idx <- which(sample_vec == s)
+    fin <- is.finite(est[idx]) & is.finite(ci_lo[idx]) & is.finite(ci_hi[idx])
+    if(sum(fin) >= 5L){
+      est_f <- est[idx][fin]
+      se_w <- pmax((ci_hi[idx][fin] - ci_lo[idx][fin]) / (2 * z), 0)
+      ok1 <- se_w < 1.0
+      ok2 <- se_w < 2.0
+      use <- if(sum(ok1) >= 10L){
+        ok1
+      }else if(sum(ok2) >= 5L){
+        ok2
+      }else{
+        rep(TRUE, length(est_f))
+      }
+      tot_mad <- stats::mad(est_f[use])
+      meas_var <- stats::median(se_w[use]^2)
+      sd_s <- sqrt(max(tot_mad^2 - meas_var, 0))
+      out[idx] <- min(max(sd_s, sd_min), sd_max)
+    }
+  }
+
+  out
+}
+
+
 
 
 ############################
@@ -831,7 +947,7 @@ inv_logit <- function(x) stats::plogis(x)
 #'
 #' Uses TMM normalization strategy, similar to that used by DESeq2 and edgeR.
 #'
-#' @param obj An `EZbakRData` or `EZbakRFractions` object.
+#' @param obj An `EZbakRData`, `EZbakRArrowData`, or `EZbakRFractions` object.
 #' @param features_to_analyze Features in relevant table
 #' @param fractions_name Name of fractions table to use
 #' @param feature_lengths Table of effective lengths for each feature combination in your
@@ -911,48 +1027,122 @@ get_normalized_read_counts.EZbakRData <- function(obj,
 
 }
 
+#' @describeIn get_normalized_read_counts Method for class **EZbakRArrowData**
+#' Get normalized read counts from an Arrow-backed cB dataset.
+#' @export
+get_normalized_read_counts.EZbakRArrowData <- function(obj,
+                                                       features_to_analyze,
+                                                       fractions_name = NULL,
+                                                       feature_lengths = NULL,
+                                                       scale_factors = NULL){
+
+  n <- sample <- NULL
+
+  cBds <- get_arrow_ds(obj)
+  cB_cols <- names(arrow::schema(cBds))
+
+  if(!all(features_to_analyze %in% cB_cols)){
+    missing_f <- setdiff(features_to_analyze, cB_cols)
+    stop(paste0("Features not found in Arrow dataset: ",
+                paste(missing_f, collapse = ", ")))
+  }
+
+  samps <- as.character(obj$metadf$sample)
+  group_cols <- c("sample", features_to_analyze)
+
+  reads <- cBds %>%
+    dplyr::filter(sample %in% samps) %>%
+    dplyr::select(dplyr::all_of(c(group_cols, "n"))) %>%
+    dplyr::group_by(dplyr::across(dplyr::all_of(group_cols))) %>%
+    dplyr::summarise(n = sum(n, na.rm = TRUE), .groups = "drop") %>%
+    dplyr::collect()
+
+  reads <- data.table::as.data.table(reads)
+  reads[, sample := as.character(sample)]
+  reads[, n := as.numeric(n)]
+
+  reads <- normalize_reads(reads, features_to_analyze, feature_lengths, scale_factors)
+
+  return(reads)
+
+}
+
 normalize_reads <- function(reads, features_to_analyze, feature_lengths, scale_factors){
 
+  ### Hack to deal with devtools::check() NOTEs
+  geom_mean <- n <- normalized_reads <- scale_factor <- n_present <- NULL
+
+  `.` <- list
+
+  reads <- data.table::as.data.table(reads)
+  nsamps_total <- length(unique(reads$sample))
+
+  # Compute feature geometric means across positive counts (avoiding log(0) = -Inf)
+  pos_reads <- reads[n > 0]
+  if(nrow(pos_reads) > 0){
+    gm_dt <- pos_reads[, .(geom_mean = exp(mean(log(n))),
+                           n_present = .N),
+                       by = features_to_analyze]
+  }else{
+    gm_dt <- unique(reads[, features_to_analyze, with = FALSE])
+    gm_dt[, `:=`(geom_mean = 0, n_present = 0L)]
+  }
 
   if(is.null(scale_factors)){
 
-    ### Hack to deal with devtools::check() NOTEs
-    geom_mean <- n <- normalized_reads <- scale_factor <- NULL
+    # DESeq2 median-of-ratios normalization using features detected (n > 0) in all samples
+    ref_gm <- gm_dt[n_present == nsamps_total]
+    if(nrow(ref_gm) == 0){
+      ref_gm <- gm_dt[geom_mean > 0]
+    }
 
-    `.` <- list
-
-    # Median of ratios normalization
-    reads[, geom_mean := exp(mean(log(n))), by = features_to_analyze]
-    scales <- reads[, .(scale_factor =  stats::median(n/geom_mean)), by = .(sample)]
-
-    setkey(scales, sample)
-    setkey(reads, sample)
-
-    # Normalize read counts
-    reads_norm <- reads[scales, nomatch = NULL]
-    reads_norm[,normalized_reads := n/scale_factor]
-
+    all_samps <- unique(reads[, .(sample)])
+    if(nrow(ref_gm) > 0){
+      pos_with_gm <- merge(pos_reads,
+                           ref_gm[, c(features_to_analyze, "geom_mean"), with = FALSE],
+                           by = features_to_analyze)
+      scales <- pos_with_gm[, .(scale_factor = stats::median(n / geom_mean, na.rm = TRUE)),
+                            by = .(sample)]
+      scales <- merge(all_samps, scales, by = "sample", all.x = TRUE)
+    }else{
+      scales <- data.table::copy(all_samps)
+      scales[, scale_factor := 1]
+    }
+    scales[is.na(scale_factor) | scale_factor <= 0, scale_factor := 1]
 
   }else{
 
-    ### Hack to deal with devtools::check() NOTEs
-    geom_mean <- n <- normalized_reads <- scale_factor <- NULL
-
-    `.` <- list
-
-    # Median of ratios normalization
-    scales <- scale_factors
-    setDT(scales)
-
-    setkey(scales, sample)
-    setkey(reads, sample)
-
-    # Normalize read counts
-    reads_norm <- reads[scales, nomatch = NULL]
-    reads_norm[,normalized_reads := n/scale_factor]
-
+    # Copy user input without mutating by reference; accept "scale_factor" or any 2nd column
+    scales <- data.table::as.data.table(scale_factors)
+    if(!("sample" %in% colnames(scales))){
+      stop("scale_factors must contain a column named 'sample'!")
+    }
+    if(!("scale_factor" %in% colnames(scales))){
+      other_cols <- setdiff(colnames(scales), "sample")
+      if(length(other_cols) != 1){
+        stop("scale_factors must have two columns: 'sample' and 'scale_factor' (or a single second scale column)!")
+      }
+      data.table::setnames(scales, other_cols, "scale_factor")
+    }
+    scales <- scales[, .(sample, scale_factor)]
 
   }
+
+  # Attach geom_mean and normalize read counts
+  if("geom_mean" %in% colnames(reads)){
+    reads[, geom_mean := NULL]
+  }
+  reads_with_gm <- merge(reads,
+                         gm_dt[, c(features_to_analyze, "geom_mean"), with = FALSE],
+                         by = features_to_analyze,
+                         all.x = TRUE)
+  reads_with_gm[is.na(geom_mean), geom_mean := 0]
+
+  setkey(scales, sample)
+  setkey(reads_with_gm, sample)
+
+  reads_norm <- reads_with_gm[scales, nomatch = NULL]
+  reads_norm[, normalized_reads := n / scale_factor]
 
   # Length normalize if lengths provided
   if (!is.null(feature_lengths)){
@@ -1003,7 +1193,7 @@ get_features <- function(obj, objtype = "cB"){
 
     fraction_cols <- colnames(fractions)
 
-    substrings <- fraction_cols[grepl("fraction_", fraction_cols)]
+    substrings <- fraction_cols[grepl("fraction_|^invsoftmax_|^se_invsoftmax_|^ci_lower_|^ci_upper_", fraction_cols)]
 
     features <- fraction_cols[!(fraction_cols %in% c(substrings, "n", "sample",
                                                      "expected_count", "effective_length",
@@ -1244,14 +1434,19 @@ ezprint <- function(x, max_name_chars, arrow = FALSE){
   # Don't care about metadata table
   elements <- elements[!(elements %in% c("metadata",
                                          "mutation_rates",
-                                         "readcounts"))]
+                                         "readcounts",
+                                         "gof_residuals"))]
 
   element_df <- dplyr::tibble()
   for(e in seq_along(elements)){
 
     element <- elements[e]
 
-    names_e <- names(x[[element]])
+    if(element %in% c("cB", "cBds", "metadf")){
+      names_e <- character(0)
+    }else{
+      names_e <- names(x[[element]])
+    }
 
     if(element == "averages"){
       names_e <- names_e[!grepl("^fullfit_", names_e)]
@@ -1277,6 +1472,26 @@ ezprint <- function(x, max_name_chars, arrow = FALSE){
 
   if(arrow){
     cat(sprintf("EZbakRArrowData object with %d %s of %d samples\n", nrow(analyses_df), astring, nrow(x$metadf)))
+    ds_live <- get_arrow_ds(x, require_live = FALSE)
+    spec <- x[["metadata"]][["arrow_spec"]]
+    disp_path <- if(!is.null(spec) && !is.null(spec$display_path)) spec$display_path else "<untracked>"
+    if(nchar(disp_path) > max_name_chars){
+      disp_path <- paste0("...", substr(disp_path, nchar(disp_path) - max_name_chars + 4L, nchar(disp_path)))
+    }
+    if(!is.null(ds_live)){
+      fmt_str <- if(!is.null(spec) && !is.null(spec$format)) spec$format else "arrow"
+      part_str <- if(!is.null(spec) && isTRUE(spec$partitioned_by_sample)) "partitioned by sample" else "unpartitioned"
+      n_files <- if(!is.null(spec) && !is.null(spec$n_files)) spec$n_files else length(tryCatch(unwrap_arrow_dataset(ds_live)$files, error = function(e) character(0)))
+      cat(sprintf("  Arrow backend: connected (%s, %d %s, %s) [%s]\n",
+                  fmt_str,
+                  n_files,
+                  ifelse(n_files == 1L, "file", "files"),
+                  part_str,
+                  disp_path))
+    }else{
+      cat(sprintf("  Arrow backend: offline (dataset not found at '%s'; use ReconnectArrow())\n",
+                  disp_path))
+    }
   }else{
     cat(sprintf("EZbakRData object with %d %s of %d samples\n", nrow(analyses_df), astring, nrow(x$metadf)))
   }
