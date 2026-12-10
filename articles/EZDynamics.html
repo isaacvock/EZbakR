@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">EZbakR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -223,11 +223,8 @@ related to the species you are modeling:</li>
 <span><span class="co">#&gt; Preparing input data...</span></span>
 <span><span class="co">#&gt; Estimating compartment scale factors...</span></span>
 <span><span class="co">#&gt; Fitting ODE models across 200 feature groups...</span></span>
-<span><span class="co">#&gt;   Progress: 5 / 200 (2%) | Elapsed: &lt;1s | ETA: 4s</span></span>
-<span><span class="co">#&gt;   Progress: 50 / 200 (25%) | Elapsed: &lt;1s | ETA: 3s</span></span>
-<span><span class="co">#&gt;   Progress: 100 / 200 (50%) | Elapsed: 2s | ETA: 2s</span></span>
-<span><span class="co">#&gt;   Progress: 150 / 200 (75%) | Elapsed: 3s | ETA: &lt;1s</span></span>
-<span><span class="co">#&gt; Finished fitting 200 ODE models in 4s.</span></span></code></pre></div>
+<span><span class="co">#&gt;   Progress: 5 / 200 (2%) | Elapsed: &lt;1s | ETA: 2s</span></span>
+<span><span class="co">#&gt; Finished fitting 200 ODE models in 2s.</span></span></code></pre></div>
 <p>Assessing accuracy since this is simulated data with known ground
 truth:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -401,7 +398,7 @@ that N can degrade to 0:</p>
 <span><span class="co">#&gt; Preparing input data...</span></span>
 <span><span class="co">#&gt; Estimating compartment scale factors...</span></span>
 <span><span class="co">#&gt; Fitting ODE models across 50 feature groups...</span></span>
-<span><span class="co">#&gt; Finished fitting 50 ODE models in 2s.</span></span></code></pre></div>
+<span><span class="co">#&gt; Finished fitting 50 ODE models in &lt;1s.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="multi-label-time-modeling">Multi-label time modeling<a class="anchor" aria-label="anchor" href="#multi-label-time-modeling"></a>
@@ -483,11 +480,8 @@ related to the species you are modeling:</li>
 <span>                    modeled_to_measured <span class="op">=</span> <span class="va">modeled_to_measured</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Preparing input data...</span></span>
 <span><span class="co">#&gt; Fitting ODE models across 400 feature groups...</span></span>
-<span><span class="co">#&gt;   Progress: 8 / 400 (2%) | Elapsed: &lt;1s | ETA: 4s</span></span>
-<span><span class="co">#&gt;   Progress: 100 / 400 (25%) | Elapsed: 1s | ETA: 3s</span></span>
-<span><span class="co">#&gt;   Progress: 200 / 400 (50%) | Elapsed: 2s | ETA: 2s</span></span>
-<span><span class="co">#&gt;   Progress: 300 / 400 (75%) | Elapsed: 3s | ETA: &lt;1s</span></span>
-<span><span class="co">#&gt; Finished fitting 400 ODE models in 4s.</span></span></code></pre></div>
+<span><span class="co">#&gt;   Progress: 8 / 400 (2%) | Elapsed: &lt;1s | ETA: 2s</span></span>
+<span><span class="co">#&gt; Finished fitting 400 ODE models in 2s.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="modeling-pre--and-mature-rna-dynamics">Modeling pre- and mature RNA dynamics<a class="anchor" aria-label="anchor" href="#modeling-pre--and-mature-rna-dynamics"></a>
@@ -671,11 +665,7 @@ preRNA models:</p>
 <span><span class="co">#&gt; Preparing input data...</span></span>
 <span><span class="co">#&gt; Estimating compartment scale factors...</span></span>
 <span><span class="co">#&gt; Fitting ODE models across 50 feature groups...</span></span>
-<span><span class="co">#&gt;   Progress: 5 / 50 (10%) | Elapsed: &lt;1s | ETA: 4s</span></span>
-<span><span class="co">#&gt;   Progress: 13 / 50 (26%) | Elapsed: 1s | ETA: 3s</span></span>
-<span><span class="co">#&gt;   Progress: 25 / 50 (50%) | Elapsed: 2s | ETA: 2s</span></span>
-<span><span class="co">#&gt;   Progress: 38 / 50 (76%) | Elapsed: 3s | ETA: &lt;1s</span></span>
-<span><span class="co">#&gt; Finished fitting 50 ODE models in 4s.</span></span></code></pre></div>
+<span><span class="co">#&gt; Finished fitting 50 ODE models in 2s.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="performing-comparative-analyses">Performing comparative analyses<a class="anchor" aria-label="anchor" href="#performing-comparative-analyses"></a>
@@ -739,11 +729,11 @@ conditions? EZbakR can do that too! Here’s an example of how:</p>
 <span><span class="co">#&gt; Preparing input data...</span></span>
 <span><span class="co">#&gt; Estimating compartment scale factors...</span></span>
 <span><span class="co">#&gt; Fitting ODE models across 400 feature groups...</span></span>
-<span><span class="co">#&gt;   Progress: 8 / 400 (2%) | Elapsed: &lt;1s | ETA: 7s</span></span>
-<span><span class="co">#&gt;   Progress: 100 / 400 (25%) | Elapsed: 2s | ETA: 6s</span></span>
-<span><span class="co">#&gt;   Progress: 200 / 400 (50%) | Elapsed: 4s | ETA: 4s</span></span>
-<span><span class="co">#&gt;   Progress: 300 / 400 (75%) | Elapsed: 6s | ETA: 2s</span></span>
-<span><span class="co">#&gt; Finished fitting 400 ODE models in 8s.</span></span>
+<span><span class="co">#&gt;   Progress: 8 / 400 (2%) | Elapsed: &lt;1s | ETA: 4s</span></span>
+<span><span class="co">#&gt;   Progress: 100 / 400 (25%) | Elapsed: &lt;1s | ETA: 3s</span></span>
+<span><span class="co">#&gt;   Progress: 200 / 400 (50%) | Elapsed: 2s | ETA: 2s</span></span>
+<span><span class="co">#&gt;   Progress: 300 / 400 (75%) | Elapsed: 3s | ETA: &lt;1s</span></span>
+<span><span class="co">#&gt; Finished fitting 400 ODE models in 4s.</span></span>
 <span></span>
 <span></span>
 <span><span class="co"># Now we can run CompareParameters. Need to:</span></span>
