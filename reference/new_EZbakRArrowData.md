@@ -7,17 +7,22 @@ legitimacy of this object.
 ## Usage
 
 ``` r
-new_EZbakRArrowData(cBds, metadf)
+new_EZbakRArrowData(cBds, metadf, arrow_spec = NULL)
 ```
 
 ## Arguments
 
 - cBds:
 
-  Arrow dataset tracking the sample ID, mutational and nucleotide
-  content, and feature assignment of sequencing reads.
+  Arrow dataset (or `arrow_dplyr_query`) tracking the sample ID,
+  mutational and nucleotide content, and feature assignment of
+  sequencing reads.
 
 - metadf:
 
   Data frame tracking features of each of the samples included in
   `cBds`.
+
+- arrow_spec:
+
+  Optional internal list storing serializable Arrow dataset metadata.

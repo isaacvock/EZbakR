@@ -38,7 +38,7 @@ take two different inputs:
     you have run
     [`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md).
 
-An example of both of these are shown below:
+Examples of both of these are shown below:
 
 ``` r
 
@@ -51,13 +51,6 @@ ezbdo <- EZbakRData(simdata$cB,
 qc <- EZQC(ezbdo)
 #> CHECKING RAW MUTATION RATES...
 #> CHECKING INFERRED MUTATION RATES...
-#> Warning: Using `size` aesthetic for lines was deprecated in ggplot2 3.4.0.
-#> ℹ Please use `linewidth` instead.
-#> ℹ The deprecated feature was likely used in the EZbakR package.
-#>   Please report the issue at <https://github.com/isaacvock/EZbakR/issues>.
-#> This warning is displayed once per session.
-#> Call `lifecycle::last_lifecycle_warnings()` to see where this warning was
-#> generated.
 #> CHECKING READ COUNT CORRELATIONS...
 #> log10(read counts) correlation for each pair of replicates are:
 #> # A tibble: 12 × 3
@@ -116,11 +109,11 @@ qc_fn <- EZQC(ezbdo)
 #>   sample  avg_fraction fraction_type  
 #>   <chr>          <dbl> <chr>          
 #> 1 sample1        0.303 fraction_highTC
-#> 2 sample2        0.307 fraction_highTC
-#> 3 sample3        0.303 fraction_highTC
-#> 4 sample4        0.308 fraction_highTC
+#> 2 sample2        0.306 fraction_highTC
+#> 3 sample3        0.302 fraction_highTC
+#> 4 sample4        0.307 fraction_highTC
 #> 5 sample5        0.309 fraction_highTC
-#> 6 sample6        0.307 fraction_highTC
+#> 6 sample6        0.306 fraction_highTC
 #> 
 #> Labeling rates (e.g., fraction labeled for single label experiments) look good!
 #> 
@@ -132,9 +125,9 @@ qc_fn <- EZQC(ezbdo)
 #> 1 sample1  sample2        0.964
 #> 2 sample1  sample3        0.957
 #> 3 sample2  sample3        0.969
-#> 4 sample4  sample5        0.949
+#> 4 sample4  sample5        0.947
 #> 5 sample4  sample6        0.969
-#> 6 sample5  sample6        0.962
+#> 6 sample5  sample6        0.961
 #> 
 #> logit(fraction_highTC) correlations are high, suggesting good reproducibility!
 #> 
@@ -195,8 +188,8 @@ their contents are as follows:
       prior to labeling. These are sometimes referred to as the
       conversion and background rates, respectively.
     - The plot includes a subtitle with some guidelines for
-      interpretation. Inferred labeled mutation rates is preferably much
-      higher than the unlabeled mutation rates in all samples.
+      interpretation. Inferred labeled mutation rates are preferably
+      much higher than the unlabeled mutation rates in all samples.
 3.  `Readcount_corr`: This is a list, whose elements are collections of
     read count correlation plots for a given group of replicates. Groups
     of replicates are determined by the provided metadf in your
@@ -213,15 +206,15 @@ their contents are as follows:
     - Ideally, these will peak around 1 / (# of populations). For a
       standard, single label experiment, this would be 0.5 (# of
       populations = 2; labeled and unlabeled).
-    - This is only present if you provided a `EZbakRFractions` object as
-      input!
+    - This is only present if you provided an `EZbakRFractions` object
+      as input!
 5.  `Fraction_labeled_corr`: Same as `Readcount_corr`, but this time
     correlating fraction estimates provided by
     [`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md).
     Unlike in `Readcount_corr`, this excludes -label samples, and
     considers distinct label times distinct replicates.
-    - This is only present if you provided a `EZbakRFractions` object as
-      input!
+    - This is only present if you provided an `EZbakRFractions` object
+      as input!
 
 ### What to do if the QC looks iffy?
 
@@ -246,14 +239,14 @@ Possible solutions:
     mutation rate. If you have -label data, you can use this to infer a
     single background mutation rate for all samples, and then estimate
     the labeled read mutation rate, fixing this unlabeled read mutation
-    rate. This can be done by setting `pold_from_no_label=TRUE` in your
+    rate. This can be done by setting `pold_from_nolabel = TRUE` in your
     call to
     [`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md).
     In fact, I even like defaulting to this setting when -label samples
     are available.
 4.  You may need to optimize the concentration of metabolic label being
     fed to cells. A simple TAMRA-labeling dot blot assay can be used to
-    broadly access the incorporation of metabolic label in your
+    broadly assess the incorporation of metabolic label in your
     particular system.
 
 **Potential problem \#2**: Labeled read mutation rates are acceptable,
@@ -264,7 +257,7 @@ Possible solutions:
 
 1.  You may need to use a longer label time to ensure better
     representation of labeled RNA in your samples.
-2.  Either way, using `pold_from_no_label=TRUE` in your
+2.  Either way, using `pold_from_nolabel = TRUE` in your
     [`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md)
     call, as described above, is likely a good idea to ensure accurate
     labeled read mutation rate inference.
@@ -274,7 +267,7 @@ replicates, especially between -label and +label, or different label
 time +label, samples.
 
 This may be a sign of dropout, described
-[here](https://doi.org/10.1093/nar/gkae120), ,
+[here](https://doi.org/10.1093/nar/gkae120),
 [here](https://doi.org/10.1101/2023.05.24.542133), and
 [here](https://simonlabcode.github.io/bakR/articles/Dropout.html). This
 is when reads from highly labeled RNA are underrepresented in +label
@@ -299,7 +292,7 @@ problems, etc.). The other three suggestions are more suited in the case
 when dropout does not seem to have a biological origin. A general,
 proven strategy to distinguish the cause of dropout does not exist, but
 you may want to try assessing trends in sequencing tracks (e.g., look
-dropoff in coverage near the 3’ end of transcripts upon increased
+for dropoff in coverage near the 3’ end of transcripts upon increased
 labeling) or performing differential expression and GO analysis of + and
 -label samples to assess potential upregulation of transcriptional
 repression stress pathways.

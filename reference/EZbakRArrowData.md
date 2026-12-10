@@ -1,176 +1,103 @@
-# `EZbakRArrowData` object helper function for users
+# `EZbakRArrowData` object constructor for on-disk Arrow datasets
 
-`EZbakRArrowData` creates an object of class `EZbakRArrowData` and
-checks the validity of the provided input.
+`EZbakRArrowData` creates an object of class `EZbakRArrowData` backed by
+an on-disk Arrow dataset and validates the provided inputs. You may pass
+either an open
+[`arrow::Dataset`](https://arrow.apache.org/docs/r/reference/Dataset.html)
+(or `arrow_dplyr_query`) OR a character path directly to a
+Parquet/Feather/CSV/TSV dataset directory or vector of files.
 
 ## Usage
 
 ``` r
-EZbakRArrowData(cBds, metadf)
+EZbakRArrowData(
+  cBds,
+  metadf,
+  format = NULL,
+  partitioning = NULL,
+  hive_style = TRUE,
+  ...
+)
 ```
 
 ## Arguments
 
 - cBds:
 
-  ArrowDataset with the following fields:
+  Either a character path (directory path or vector of file paths) OR an
+  [`arrow::Dataset`](https://arrow.apache.org/docs/r/reference/Dataset.html)
+  / `arrow_dplyr_query` with the following fields:
 
   - sample: Name given to particular sample from which data was
     collected.
 
   - mutational counts: Integers corresponding to the number of a
-    particular mutation seen in a sequencing read. The following column
-    names are allowed:
-
-    - TC: Number of Thymine-to-Cytosine mutations
-
-    - TA: Number of Thymine-to-Adenine mutations
-
-    - TG: Number of Thymine-to-Guanine mutations
-
-    - CT: Number of Cytosine-to-Thymine mutations
-
-    - CA: Number of Cytosine-to-Adenine mutations
-
-    - CG: Number of Cytosine-to-Guanine mutations
-
-    - CU: Number of Cytosine-to-Uridine mutations
-
-    - AT: Number of Adenine-to-Thymine mutations
-
-    - AC: Number of Adenine-to-Cytosine mutations
-
-    - AG: Number of Adenine-to-Guanine mutations
-
-    - AU: Number of Adenine-to-Uridine mutations
-
-    - GT: Number of Guanine-to-Thymine mutations
-
-    - GC: Number of Guanine-to-Cytosine mutations
-
-    - GA: Number of Guanine-to-Adenine mutations
-
-    - GU: Number of Guanine-to-Uridine mutations
-
-    - TN: Number of Thymine-to-Adenine/Cytosine/Guanine mutations
-
-    - CN: Number of Cytosine-to-Adenine/Thymine/Guanine/Uridine
-      mutations
-
-    - AN: Number of Adenine-to-Thymine/Cytosine/Guanine/Uridine
-      mutations
-
-    - GN: Number of Guanine-to-Adenine/Cytosine/Thymine/Uridine
-      mutations
-
-    - UN: Number of Uridine-to-Adenine/Cytosine/Guanine mutations
-
-    - NT: Number of Adenine/Cytosine/Guanine-to-Thymine mutations
-
-    - NC: Number of Adenine/Thymine/Guanine/Uridine-to-Cytosine
-      mutations
-
-    - NtoA: Number of Thymine/Cytosine/Guanine/Uridine-to-Adenine
-      mutations. (Naming convention changed because NA taken)
-
-    - NU: Number of Cytosine/Guanine/Adenine-to-Uridine mutations.
-
-    - NN: Number of any kind of mutation
+    particular mutation seen in a sequencing read (`TC`, `GA`, `NtoA`,
+    etc.).
 
   - base nucleotide count: Integers corresponding to the number of
-    instances of a particular type of nucleotide whose mutations are
-    tracked in a corresponding mutation count column. The following
-    column names are allowed:
+    instances of a particular type of nucleotide (`nT`, `nG`, `nA`,
+    `nC`, `nU`, `nN`).
 
-    - nT: Number of Thymines
+  - features: One or more genomic feature columns (`XF`, `GF`, `TEC`,
+    etc.).
 
-    - nG: Number of Guanines
-
-    - nA: Number of Adenines
-
-    - nC: Number of Cytosines
-
-    - nU: Number of Uridines
-
-    - nN: number of any kind of nucleotide
-
-  - features: Any columns that cannot be interpreted as a mutation count
-    or base nucleotide count (and that aren't named `sample` or `n`)
-    will be interpreted as an ID for a genomic "feature" from which a
-    read originated. Common examples of features and typical column
-    names for said features include:
-
-    - Genes; common column names: gene, gene_id, gene_name, GF
-
-    - Genes-exonic; common column names: gene_exon, gene_id_exon,
-      gene_name_exon, XF
-
-    - Transcripts; common column names: transcripts, TF
-
-    - Exonic bins; common column names: exonic_bins, EF, EB
-
-    - Exons; common column names: exons, exon_ids
-
-    In some cases, a read will often map to multiple features (e.g.,
-    exons). Many functions in bakR expect each of the feature IDs in
-    these cases to be separated by `+`. For example, if a read overlaps
-    with two exons, with IDs exon_1 and exon_2, then the corresponding
-    entry in a column of exonic assignments would be "exon_1+exon_2".
-    The default expectation can be overwritten though and is thus not
-    strictly enforced.
-
-  - n: Number of reads with identical values for all other columns.
+  - n: Positive integer count of reads with identical values for all
+    other columns.
 
 - metadf:
 
   Data frame detailing various aspects of each of the samples included
-  in the cBds. This includes:
+  in `cBds` (`sample`, `tl` / `tl_<muttype>` / `tpulse` + `tchase`, and
+  experimental covariates such as `treatment` or `batch`).
 
-  - `sample`: The sample ID, which should correspond to a sample ID in
-    the provided cBds.
+- format:
 
-  - `tl`: Metabolic label time. There are several edge cases to be aware
-    of:
+  Optional file format string passed to
+  [`arrow::open_dataset()`](https://arrow.apache.org/docs/r/reference/open_dataset.html)
+  when `cBds` is a character path (e.g., `"parquet"`, `"feather"`,
+  `"csv"`, `"tsv"`). Inferred automatically from file extensions when
+  `NULL` (default).
 
-    - If more than one metabolic label was used in the set of samples
-      described by the metadf (e.g., s4U and s6G were used), then the
-      `tl` column should be replaced by `tl_<muttype>`, where
-      `<muttype>` represents the corresponding mutation type count
-      column in the cBds that the label whose incubation time will be
-      listed in this column. For example, if feeding with s4U in some
-      samples and s6G in others, then performing standard nucleotide
-      recoding chemistry, you will include `tl_TC` and `tl_GA` columns
-      corresponding to the s4U and s6G label times, respectively.
+- partitioning:
 
-    - If a pulse-chase experimental design was used (!!this is strongly
-      discouraged unless you have a legitimate reason to prefer this
-      design to a pulse-label design!!), then you should have columns
-      named `tpulse` and `tchase`, corresponding to the pulse and chase
-      times respectively. The same `<muttype>` convention should be used
-      in the case of multi-label pulse-chase designs.
+  Optional partitioning specification passed to
+  [`arrow::open_dataset()`](https://arrow.apache.org/docs/r/reference/open_dataset.html)
+  when `cBds` is a character path. Leave `NULL` (default) to
+  automatically detect Hive-style `sample=...` directory partitioning.
 
-  - sample characteristics: The remaining columns can be named whatever
-    you like and should include distinguishing features of groups of
-    samples. Common columns might include:
+- hive_style:
 
-    - `treatment`: The experimental treatment applied to a set of
-      samples. This could represent things like genetic knockouts or
-      knockdowns, drug treatments, etc.
+  Logical passed to
+  [`arrow::open_dataset()`](https://arrow.apache.org/docs/r/reference/open_dataset.html)
+  when `cBds` is a character path (`TRUE` by default).
 
-    - `batch`: An ID for sets of samples that were collected and/or
-      processed together. Useful for regressing out technical batch
-      effects
+- ...:
+
+  Additional arguments forwarded to
+  [`arrow::open_dataset()`](https://arrow.apache.org/docs/r/reference/open_dataset.html)
+  when `cBds` is a character path.
 
 ## Value
 
-An EZbakRArrowData object. This is simply a list of the provide `cBds`
-and `metadf` with class `EZbakRArrowData`
+An `EZbakRArrowData` object containing `cBds`, `metadf`, and
+serializable Arrow connection metadata under `metadata$arrow_spec`.
+
+## Details
+
+Objects created with `EZbakRArrowData()` record serializable dataset
+metadata in `obj$metadata$arrow_spec` so that saving with
+[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) and reloading later
+with [`readRDS()`](https://rdrr.io/r/base/readRDS.html) automatically
+reconnects to the Arrow dataset when the files remain at the same path.
+If the dataset folder has moved, use
+[`ReconnectArrow`](https://isaacvock.github.io/EZbakR/reference/ReconnectArrow.md)
+to point the object at the new location without losing any downstream
+analyses.
 
 ## Examples
 
 ``` r
-
-# Load dependency
 library(arrow)
 #> 
 #> Attaching package: ‘arrow’
@@ -179,21 +106,9 @@ library(arrow)
 #>     timestamp
 simdata <- EZSimulate(30)
 
-# Create directory to write dataset to
-outdir <- tempdir()
-dataset_dir <- file.path(outdir, "arrow_dataset")
+dataset_dir <- file.path(tempdir(), "ezbakr_arrow_example")
+WriteCBArrow(simdata$cB, path = dataset_dir, overwrite = TRUE)
 
-# Create dataset
-write_dataset(
-  simdata$cB,
-  path = dataset_dir,
-  format = "parquet",
-  partitioning = "sample"
-)
-
-# Create EZbakRArrowData object
-ds <- open_dataset(dataset_dir)
-ezbdo <- EZbakRArrowData(ds,
-                         simdata$metadf)
-
+# Pass the directory path directly (or pass open_dataset(dataset_dir))
+ezbdo <- EZbakRArrowData(dataset_dir, simdata$metadf)
 ```

@@ -38,7 +38,8 @@ EZDynamics(
   normalization_repeatID = NULL,
   normalization_exactMatch = TRUE,
   species_to_sf = NULL,
-  overwrite = TRUE
+  overwrite = TRUE,
+  verbose = TRUE
 )
 ```
 
@@ -286,6 +287,11 @@ EZDynamics(
   name + "\_#" where "#" is a numerical ID to distinguish the similar
   outputs.
 
+- verbose:
+
+  Logical (default `TRUE`); if `TRUE`, prints stage updates, progress,
+  and estimated remaining runtime (`ETA`) while fitting ODE models.
+
 ## Value
 
 `EZbakRData` object with an additional "dynamics" table.
@@ -411,5 +417,9 @@ ezbdo <- EZDynamics(ezbdo,
                     grouping_features = "GF",
                     sample_feature = "compartment",
                     modeled_to_measured = ode_models$nuc2cyto$formulas)
+#> Preparing input data...
+#> Estimating compartment scale factors...
+#> Fitting ODE models across 20 feature groups...
+#> Finished fitting 20 ODE models in <1s.
 
 ```

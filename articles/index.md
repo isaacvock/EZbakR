@@ -16,3 +16,5 @@
   EZDynamics()](https://isaacvock.github.io/EZbakR/articles/EZDynamics.md):
 - [QCing your NR-seq data with EZbakR:
   EZQC()](https://isaacvock.github.io/EZbakR/articles/EZQC.md):
+- [Goodness of fit analyses with
+  EZbakR](https://isaacvock.github.io/EZbakR/articles/AssessGoF.md):

@@ -38,11 +38,12 @@ allowing researchers to probe the kinetics of flow between subcellular
 compartments. EZbakR’s
 [`EZDynamics()`](https://isaacvock.github.io/EZbakR/reference/EZDynamics.md)
 function supports the analysis of this kind of data through generalized
-dynamical systems modeling. In addition, `EZDyamics()`, when combined
-with fastq2EZbakR’s flexible feature assignment strategy, opens the door
-for analyses of both premature and mature RNA dynamics. It is even
-possible to combine these two. In this vignette, we will learn how to
-run
+dynamical systems modeling. In addition,
+[`EZDynamics()`](https://isaacvock.github.io/EZbakR/reference/EZDynamics.md),
+when combined with fastq2EZbakR’s flexible feature assignment strategy,
+opens the door for analyses of both premature and mature RNA dynamics.
+It is even possible to combine these two. In this vignette, we will
+learn how to run
 [`EZDynamics()`](https://isaacvock.github.io/EZbakR/reference/EZDynamics.md).
 
 ## Quickstart
@@ -53,7 +54,7 @@ the full extent of
 functionality. In the sections that follow, a more detailed description
 of everything shown here will be provided.
 
-### Modeling cytoplasmic to nuclear flow
+### Modeling nuclear to cytoplasmic flow
 
 Data: Whole cell, cytoplasmic fraction, and nuclear fraction NR-seq
 data.
@@ -165,6 +166,14 @@ ezbdo <- EZDynamics(ezbdo,
                     grouping_features = "GF",
                     sample_feature = "compartment",
                     modeled_to_measured = ode_models$nuc2cyto$formulas)
+#> Preparing input data...
+#> Estimating compartment scale factors...
+#> Fitting ODE models across 200 feature groups...
+#>   Progress: 5 / 200 (2%) | Elapsed: <1s | ETA: 4s
+#>   Progress: 50 / 200 (25%) | Elapsed: <1s | ETA: 3s
+#>   Progress: 100 / 200 (50%) | Elapsed: 2s | ETA: 2s
+#>   Progress: 150 / 200 (75%) | Elapsed: 3s | ETA: <1s
+#> Finished fitting 200 ODE models in 4s.
 ```
 
 Assessing accuracy since this is simulated data with known ground truth:
@@ -345,6 +354,10 @@ ezbdo <- EZDynamics(ezbdo,
                     grouping_features = "GF",
                     sample_feature = "compartment",
                     modeled_to_measured = ode_models$nuc2cytowithNdeg$formulas)
+#> Preparing input data...
+#> Estimating compartment scale factors...
+#> Fitting ODE models across 50 feature groups...
+#> Finished fitting 50 ODE models in 2s.
 ```
 
 ### Multi-label time modeling
@@ -437,6 +450,13 @@ ezbdo <- EZDynamics(ezbdo,
                     sub_features = "feature",
                     grouping_features = "feature",
                     modeled_to_measured = modeled_to_measured)
+#> Preparing input data...
+#> Fitting ODE models across 400 feature groups...
+#>   Progress: 8 / 400 (2%) | Elapsed: <1s | ETA: 4s
+#>   Progress: 100 / 400 (25%) | Elapsed: 1s | ETA: 3s
+#>   Progress: 200 / 400 (50%) | Elapsed: 2s | ETA: 2s
+#>   Progress: 300 / 400 (75%) | Elapsed: 3s | ETA: <1s
+#> Finished fitting 400 ODE models in 4s.
 ```
 
 ### Modeling pre- and mature RNA dynamics
@@ -531,6 +551,9 @@ ezbdo <- EZDynamics(ezbdo,
                     sub_features = c("GF", "XF"),
                     grouping_features = "feature",
                     modeled_to_measured = ode_models$preRNA$formulas$total)
+#> Preparing input data...
+#> Fitting ODE models across 50 feature groups...
+#> Finished fitting 50 ODE models in <1s.
 ```
 
 The main differences to note are:
@@ -545,7 +568,7 @@ The main differences to note are:
     modeled species (premature and mature RNA) are assayed in all
     samples.
 
-### Cytoplasmic to nuclear flow of pre- and mature RNA
+### Nuclear to cytoplasmic flow of pre- and mature RNA
 
 We can mix and match the two types of data we have discussed thus far,
 namely nuclear + cytoplasmic fractionation and total RNA data. This
@@ -629,6 +652,14 @@ ezbdo <- EZDynamics(ezbdo,
                     grouping_features = "feature",
                     sample_feature = "compartment",
                     modeled_to_measured = ode_models$nuc2cytowithpreRNA$formulas)
+#> Preparing input data...
+#> Estimating compartment scale factors...
+#> Fitting ODE models across 50 feature groups...
+#>   Progress: 5 / 50 (10%) | Elapsed: <1s | ETA: 4s
+#>   Progress: 13 / 50 (26%) | Elapsed: 1s | ETA: 3s
+#>   Progress: 25 / 50 (50%) | Elapsed: 2s | ETA: 2s
+#>   Progress: 38 / 50 (76%) | Elapsed: 3s | ETA: <1s
+#> Finished fitting 50 ODE models in 4s.
 ```
 
 ### Performing comparative analyses
@@ -691,6 +722,14 @@ ezbdo <- EZDynamics(ezbdo,
                     grouping_features = "GF",
                     sample_feature = "compartment",
                     modeled_to_measured = ode_models$nuc2cyto$formulas)
+#> Preparing input data...
+#> Estimating compartment scale factors...
+#> Fitting ODE models across 400 feature groups...
+#>   Progress: 8 / 400 (2%) | Elapsed: <1s | ETA: 7s
+#>   Progress: 100 / 400 (25%) | Elapsed: 2s | ETA: 6s
+#>   Progress: 200 / 400 (50%) | Elapsed: 4s | ETA: 4s
+#>   Progress: 300 / 400 (75%) | Elapsed: 6s | ETA: 2s
+#> Finished fitting 400 ODE models in 8s.
 
 
 # Now we can run CompareParameters. Need to:
@@ -742,7 +781,7 @@ information they convey.
 5.  The feature columns that will define the overarching features for
     which you estimate kinetic parameters (`grouping_features`).
 6.  The column in your metadf that distinguishes different samples
-    assying different species of RNA. (`sample_feature`).
+    assaying different species of RNA (`sample_feature`).
 
 To read more about each of these, check out the function documentation
 with ?EZDynamics. The “graph” and list of formulas will be described
@@ -979,12 +1018,12 @@ In our example, because GF is both a grouping feature and a sub feature,
 the GF in our `modeled_to_measured` actually represents all entries of
 our cB where XF is “\_\_no_feature” (or similar). That is to say, it
 represents the case where reads overlap intronic portions of the gene.
-That is why, or formulas say that:
+That is why our formulas say that:
 
 1.  XF represents the mature RNA
 2.  GF represents the premature RNA
 
-**NOTE**: There is a bit of complexity here, as while its true that
+**NOTE**: There is a bit of complexity here, as while it’s true that
 intronic reads are definitively premature RNA, exonic reads are not
 necessarily definitely mature RNA. It would be more accurate to split XF
 into two features, call it XF_sj and XF_nosj (sj = splice junction). The
@@ -1073,8 +1112,10 @@ save you the suspense and tell you that it has 6 elements:
 3.  preRNAwithPdeg: Same as preRNA, but now pre-RNA can also degrade.
 4.  nuc2cytowithNdeg: Same as nuc2cyto, but now nuclear RNA can also
     degrade.
-5.  subtlseq: Subcellular TimeLapse-seq model, similar to that described
-    in [Iestwaart et al.,
+5.  nuc2cytowithpreRNA: Combined nuclear/cytoplasmic pre-RNA and mature
+    RNA model: 0 -\> NP -\> NM -\> CM -\> 0, with NP -\> CP -\> CM.
+6.  subtlseq: Subcellular TimeLapse-seq model, similar to that described
+    in [Ietswaart et al.,
     2024](https://doi.org/10.1016/j.molcel.2024.06.008). Simplest model
     discussed there, lacking nuclear degradation: 0 -\> CH -\> NP -\> CY
     -\> PL -\> 0, and CY can also degrade. CH = chromatin bound RNA. NP
@@ -1138,7 +1179,7 @@ specified model for a given feature:
 
 The former is an “internally normalized” quantity. It can be thought of
 as a ratio of read counts from the same sample (# of reads from labeled
-RNA / total \# of reads). In RNA-seq read count normalization scale
+RNA / total \# of reads). Any RNA-seq read count normalization scale
 factor applied to the numerator would be applied to the denominator as
 well, and thus cancel out. Thus, the fraction labeled does not require
 read count normalization to be used effectively.
@@ -1163,7 +1204,7 @@ are:
     the complexity of models you can fit.
 3.  Let EZbakR infer scale factors automatically.
 
-1 is technically ideal, though getting spike-ins to work well can be a
+1 is technically ideal, though getting spike-ins to work well can be
 easier said than done. If scale factors are not provided, EZbakR will
 try 3. This strategy works by modeling the total fraction of reads that
 are labeled in a given sample as a function of the same value in other

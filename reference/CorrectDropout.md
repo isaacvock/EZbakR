@@ -157,11 +157,11 @@ ezbdo <- EstimateFractions(ezbdo)
 # Correct for dropout
 ezbdo <- CorrectDropout(ezbdo)
 #> Estimated rates of dropout are:
-#>    sample       pdo
-#> 1 sample1 0.0100000
-#> 2 sample2 0.0100000
-#> 3 sample3 0.0100000
-#> 4 sample4 0.0100000
-#> 5 sample5 0.0100000
-#> 6 sample6 0.1190508
+#>    sample        pdo
+#> 1 sample1 0.00000000
+#> 2 sample2 0.00000000
+#> 3 sample3 0.01031936
+#> 4 sample4 0.00000000
+#> 5 sample5 0.00000000
+#> 6 sample6 0.17351996
 ```

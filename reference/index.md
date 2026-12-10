@@ -2,9 +2,19 @@
 
 ## All functions
 
+- [`AssessGoF()`](https://isaacvock.github.io/EZbakR/reference/AssessGoF.md)
+  : Assess goodness of fit of mixture, kinetic, or dynamical systems
+  models
+
 - [`AverageAndRegularize()`](https://isaacvock.github.io/EZbakR/reference/AverageAndRegularize.md)
   : Average parameter estimates across replicates, and regularize
   variance estimates
+
+- [`CollectArrow()`](https://isaacvock.github.io/EZbakR/reference/CollectArrow.md)
+  :
+
+  Materialize an `EZbakRArrowData` object (or filtered slice) into an
+  in-memory `EZbakRData` object
 
 - [`CompareParameters()`](https://isaacvock.github.io/EZbakR/reference/CompareParameters.md)
   : Get contrasts of estimated parameters
@@ -17,6 +27,13 @@
 
 - [`EZDynamics()`](https://isaacvock.github.io/EZbakR/reference/EZDynamics.md)
   : Generalized dynamical systems modeling
+
+- [`EZFitPlot()`](https://isaacvock.github.io/EZbakR/reference/EZFitPlot.md)
+  : Plot model-predicted trajectories or read-level mixture histograms
+  for selected features
+
+- [`EZGoFPlot()`](https://isaacvock.github.io/EZbakR/reference/EZGoFPlot.md)
+  : Visualize dataset-wide and sample-level goodness of fit
 
 - [`EZMAPlot()`](https://isaacvock.github.io/EZbakR/reference/EZMAPlot.md)
   : Make an MAPlot from EZbakR comparison
@@ -43,7 +60,7 @@
 - [`EZbakRArrowData()`](https://isaacvock.github.io/EZbakR/reference/EZbakRArrowData.md)
   :
 
-  `EZbakRArrowData` object helper function for users
+  `EZbakRArrowData` object constructor for on-disk Arrow datasets
 
 - [`EZbakRData()`](https://isaacvock.github.io/EZbakR/reference/EZbakRData.md)
   :
@@ -85,6 +102,11 @@
 - [`NormalizeForDropout()`](https://isaacvock.github.io/EZbakR/reference/NormalizeForDropout.md)
   : Normalize for experimental/bioinformatic dropout of labeled RNA.
 
+- [`ReconnectArrow()`](https://isaacvock.github.io/EZbakR/reference/ReconnectArrow.md)
+  :
+
+  Reconnect an `EZbakRArrowData` object to its on-disk Arrow dataset
+
 - [`SimpleSim()`](https://isaacvock.github.io/EZbakR/reference/SimpleSim.md)
   : Simple simulation function
 
@@ -109,6 +131,11 @@
 
 - [`VisualizeDropout()`](https://isaacvock.github.io/EZbakR/reference/VisualizeDropout.md)
   : Make plots to visually assess dropout trends
+
+- [`WriteCBArrow()`](https://isaacvock.github.io/EZbakR/reference/WriteCBArrow.md)
+  :
+
+  Write `cB` data to a `sample`-partitioned Parquet Arrow dataset
 
 - [`create_fraction_design()`](https://isaacvock.github.io/EZbakR/reference/create_fraction_design.md)
   :
@@ -173,7 +200,7 @@
 - [`validate_EZbakRArrowData()`](https://isaacvock.github.io/EZbakR/reference/validate_EZbakRArrowData.md)
   :
 
-  `EZbakRArrowData` EZbakRArrowData validator
+  `EZbakRArrowData` validator
 
 - [`validate_EZbakRData()`](https://isaacvock.github.io/EZbakR/reference/validate_EZbakRData.md)
   :

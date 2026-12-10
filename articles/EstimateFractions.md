@@ -136,9 +136,9 @@ because we expect there to be high T-to-C mutation content reads in our
 handled automatically). The second row has a `TC` value of `FALSE`,
 indicating that it pertains to the population of reads with low T-to-C
 mutation content. This population is also expected to exist in a
-standard NR-seq dataset, so its `present` value is also \`TRUE.
+standard NR-seq dataset, so its `present` value is also `TRUE`.
 
-For a more complicated example, consider the fractions design matirx for
+For a more complicated example, consider the fractions design matrix for
 [TILAC](https://doi.org/10.1093/nar/gkac693). TILAC is a method where an
 s⁴U labeled RNA population is mixed with an s⁶G labeled population. In
 this case, there are expected to be reads with either high T-to-C
@@ -195,7 +195,7 @@ will use the default output of
 [`create_fraction_design()`](https://isaacvock.github.io/EZbakR/reference/create_fraction_design.md)
 to ensure that all possible populations are modeled. This is rarely
 going to be a truly accurate fraction design table for multi-label
-experiments, but its a conservative default that you can easily adjust.
+experiments, but it’s a conservative default that you can easily adjust.
 
 ### Tuning the feature set choice and filtering
 
@@ -203,7 +203,7 @@ fastq2EZbakR, the upstream pipeline I developed to conveniently produce
 output compatible with EZbakR, is able to assign reads to lots of
 different “features”. These include genes, exonic regions of genes,
 transcript equivalence classes, exon-exon junctions, and more. To make
-full effective use of this diverse set of feature assignments, its
+full effective use of this diverse set of feature assignments, it’s
 important to understand how
 [`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md)
 will treat the various feature columns in your cB. Often, you will be
@@ -347,7 +347,7 @@ originally described [here](https://doi.org/10.1093/nar/gkae120).
 Alternatively, EZbakR also implements that previously implemented in
 bakR.
 
-Internal benchmarks suggest that that grandR strategy is a bit
+Internal benchmarks suggest that the grandR strategy is a bit
 conservative (overestimates dropout) but more robust than the bakR
 strategy. The bakR strategy has the advantage of being explicitly
 derived from a particular generative model of dropout (details
@@ -366,17 +366,17 @@ associate -label and +label samples:
 ezbdo <- CorrectDropout(ezbdo, 
                         grouping_factors = "treatment")
 #> Estimated rates of dropout are:
-#>    sample        pdo
-#> 1 sample1 0.01000000
-#> 2 sample2 0.01000000
-#> 3 sample3 0.01000000
-#> 4 sample4 0.01101129
+#>    sample         pdo
+#> 1 sample1 0.006420646
+#> 2 sample2 0.000000000
+#> 3 sample3 0.000000000
+#> 4 sample4 0.010488807
 ```
 
 `grouping_factors` is technically not a required argument, as EZbakR
 will try to infer it automatically. EZbakR assumes that all metadf
-sample characteristic columns should be used for grouping though, so its
-important to know that this default can be altered as necessary. To
+sample characteristic columns should be used for grouping though, so
+it’s important to know that this default can be altered as necessary. To
 alter the correction strategy, set the `strategy` parameter of
 [`CorrectDropout()`](https://isaacvock.github.io/EZbakR/reference/CorrectDropout.md)
 (options being “grandR” and “bakR”).
@@ -437,8 +437,8 @@ analyzing NR-seq data. Like any statistical method though, it makes
 assumptions, and real data will often violate these assumptions. Namely,
 these models typically assume that every RNA synthesized in the presence
 of metabolic label has an equal probability of incorporating said label.
-What if this is not true though?This may seem like a pedantic
-statistical question, but there is evidence that some RNA’s deviate
+What if this is not true though? This may seem like a pedantic
+statistical question, but there is evidence that some RNAs deviate
 strongly from this assumption. For example, it has been noted (paper
 from the Churchman lab
 [here](https://doi.org/10.1016/j.molcel.2024.02.028)) that mitochondrial
@@ -455,8 +455,8 @@ mutation rate being different from the sample-wide average, then this
 feature-specific mutation rate will be estimated and used in estimating
 the fraction of high mutation content reads for this feature. If a
 feature has limited coverage though, its new read mutation rate estimate
-will be strongly pushed towards to the sample-wide average. In other
-words, the feature-specific mutation rates are “regularized” towards the
+will be strongly pushed towards the sample-wide average. In other words,
+the feature-specific mutation rates are “regularized” towards the
 sample-wide average. This strategy will take a bit longer to run and can
 be implemented as so:
 
@@ -475,7 +475,7 @@ ezbdo <- EstimateFractions(ezbdo,
 ```
 
 When doing this, the feature-specific and sample-wide mutation rates
-will both be saved in the `ezbdo$mutation_rates` list.As usual, let’s
+will both be saved in the `ezbdo$mutation_rates` list. As usual, let’s
 check the results:
 
 ``` r
@@ -528,7 +528,7 @@ you will note that there is a column called `transcripts`, which
 represents transcript equivalence classes. The transcript IDs for all of
 the transcripts a read is consistent with are separated by “+”’s, though
 in this case, we don’t want to separate and copy the data for each
-isoform. Whether, we want to estimate fractions for each unique
+isoform. Rather, we want to estimate fractions for each unique
 equivalence class:
 
 ``` r
@@ -552,8 +552,8 @@ To do this, you can use
 [`ImportIsoformQuant()`](https://isaacvock.github.io/EZbakR/reference/ImportIsoformQuant.md)
 has three parameters:
 
-- `obj`: The `EZbakRData` object you want to which you want to add
-  isoform quantification information
+- `obj`: The `EZbakRData` object to which you want to add isoform
+  quantification information
 - `files`: A named vector of paths to each isoform quantification output
   file you want to import. The names should be the relevant sample names
   as they appear in your cB.
@@ -562,7 +562,7 @@ has three parameters:
 [`ImportIsoformQuant()`](https://isaacvock.github.io/EZbakR/reference/ImportIsoformQuant.md)
 is just a convenient wrapper for
 [`tximport::tximport`](https://rdrr.io/pkg/tximport/man/tximport.html),
-so I urge you to read that tools’s documentation for more information
+so I urge you to read that tool’s documentation for more information
 (documentation
 [here](https://bioconductor.org/packages/release/bioc/vignettes/tximport/inst/doc/tximport.html)).
 
@@ -620,7 +620,7 @@ extreme fraction news. Other than that though, it looks good!
 don’t yet have an example external dataset included with EZbakR’s
 installation. Thus, I will be describing the details of how the analysis
 would go without showing a real analysis. Look for this to change in the
-not-to-distant future.
+not-too-distant future.
 
 What if you have a massive dataset with 10s of samples that you would
 like to analyze? Loading the entire cB table for such a dataset into
@@ -634,9 +634,9 @@ datasets. The steps for this process are described below.
 
 #### Step 1: Create an Arrow Dataset
 
-You need to create an Arrow Dataset partioned by the “sample” column of
-your cB. This will create a set of .parquet files, with one file created
-for each sample. This will allow
+You need to create an Arrow Dataset partitioned by the “sample” column
+of your cB. This will create a set of .parquet files, with one file
+created for each sample. This will allow
 [`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md)
 to load your data in one sample at a time, so as to only hold a single
 sample of the cB in RAM at a time:

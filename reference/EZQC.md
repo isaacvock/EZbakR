@@ -123,21 +123,17 @@ ezbdo <- EstimateFractions(ezbdo)
 QC <- EZQC(ezbdo)
 #> CHECKING RAW MUTATION RATES...
 #> CHECKING INFERRED MUTATION RATES...
-#> Warning: Using `size` aesthetic for lines was deprecated in ggplot2 3.4.0.
-#> ℹ Please use `linewidth` instead.
-#> ℹ The deprecated feature was likely used in the EZbakR package.
-#>   Please report the issue at <https://github.com/isaacvock/EZbakR/issues>.
 #> CHECKING READ COUNT CORRELATIONS...
 #> log10(read counts) correlation for each pair of replicates are:
 #> # A tibble: 6 × 3
 #>   sample_1 sample_2 correlation
 #>   <chr>    <chr>          <dbl>
-#> 1 sample1  sample2        0.976
-#> 2 sample1  sample5        0.987
-#> 3 sample2  sample5        0.984
-#> 4 sample3  sample4        0.991
-#> 5 sample3  sample6        0.991
-#> 6 sample4  sample6        0.990
+#> 1 sample1  sample2        0.990
+#> 2 sample1  sample5        0.989
+#> 3 sample2  sample5        0.986
+#> 4 sample3  sample4        0.987
+#> 5 sample3  sample6        0.981
+#> 6 sample4  sample6        0.986
 #> 
 #> log10(read counts) correlations are high, suggesting good reproducibility!
 #> 
@@ -146,10 +142,10 @@ QC <- EZQC(ezbdo)
 #> # A tibble: 4 × 3
 #>   sample  avg_fraction fraction_type  
 #>   <chr>          <dbl> <chr>          
-#> 1 sample1        0.296 fraction_highTC
-#> 2 sample2        0.295 fraction_highTC
-#> 3 sample3        0.293 fraction_highTC
-#> 4 sample4        0.283 fraction_highTC
+#> 1 sample1        0.357 fraction_highTC
+#> 2 sample2        0.363 fraction_highTC
+#> 3 sample3        0.371 fraction_highTC
+#> 4 sample4        0.360 fraction_highTC
 #> 
 #> Labeling rates (e.g., fraction labeled for single label experiments) look good!
 #> 
@@ -158,8 +154,8 @@ QC <- EZQC(ezbdo)
 #> # A tibble: 2 × 3
 #>   sample_1 sample_2 correlation
 #>   <chr>    <chr>          <dbl>
-#> 1 sample1  sample2        0.971
-#> 2 sample3  sample4        0.980
+#> 1 sample1  sample2        0.956
+#> 2 sample3  sample4        0.981
 #> 
 #> logit(fraction_highTC) correlations are high, suggesting good reproducibility!
 #> 

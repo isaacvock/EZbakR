@@ -10,7 +10,7 @@ potential batch effects. This is the task of generalized linear
 modeling, and in this vignette, we will see how to perform this kind of
 modeling in EZbakR. EZbakR significantly improves upon its predecessor,
 bakR, by allowing users to specify any identifiable design matrix, thus
-supporting a wider arrange of comparative analyses than was possible in
+supporting a wider array of comparative analyses than was possible in
 bakR.
 
 ``` r
@@ -42,7 +42,7 @@ function.
 
 Often, the difference between samples can be described with a single
 factor. For example, you may have performed NR-seq in wild-type (WT)
-cells, and a variety of knock-out (KO) cell lines. In this, case, there
+cells, and a variety of knock-out (KO) cell lines. In this case, there
 will likely be a single experimental detail factor in your metadf:
 
 | sample  |  tl | genotype |
@@ -113,7 +113,7 @@ ezbdo <- CompareParameters(ezbdo,
                            reference = "WT",
                            experimental = "KO")
 
-# Calculate differe in log(ksyn) between the two genotypes
+# Calculate difference in log(ksyn) between the two genotypes
 ezbdo <- CompareParameters(ezbdo,
                            parameter = "log_ksyn",
                            design_factor = "genotype",
@@ -434,7 +434,7 @@ This model is a bit quirky and has the following 4 parameters:
 
 With this in mind, some things you can do with
 [`CompareParameters()`](https://isaacvock.github.io/EZbakR/reference/CompareParameters.md)
-includes:
+include:
 
 ``` r
 
@@ -493,7 +493,7 @@ influence our NR-seq data, independent of any biological difference
 between the two genotypes. We would like to “regress out” this technical
 effect. This can be done by specifying `~genotype + batch` in the
 `formula_mean` of
-[`AverageAndRegularize()`](https://isaacvock.github.io/EZbakR/reference/AverageAndRegularize.md).:
+[`AverageAndRegularize()`](https://isaacvock.github.io/EZbakR/reference/AverageAndRegularize.md):
 
 ``` r
 

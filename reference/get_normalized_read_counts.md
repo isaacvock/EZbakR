@@ -31,13 +31,22 @@ get_normalized_read_counts(
   feature_lengths = NULL,
   scale_factors = NULL
 )
+
+# S3 method for class 'EZbakRArrowData'
+get_normalized_read_counts(
+  obj,
+  features_to_analyze,
+  fractions_name = NULL,
+  feature_lengths = NULL,
+  scale_factors = NULL
+)
 ```
 
 ## Arguments
 
 - obj:
 
-  An `EZbakRData` or `EZbakRFractions` object.
+  An `EZbakRData`, `EZbakRArrowData`, or `EZbakRFractions` object.
 
 - features_to_analyze:
 
@@ -70,6 +79,10 @@ Data table of normalized read counts.
 
 - `get_normalized_read_counts(EZbakRData)`: Method for class
   **EZbakRData** Get normalized read counts from a cB table.
+
+- `get_normalized_read_counts(EZbakRArrowData)`: Method for class
+  **EZbakRArrowData** Get normalized read counts from an Arrow-backed cB
+  dataset.
 
 ## Examples
 

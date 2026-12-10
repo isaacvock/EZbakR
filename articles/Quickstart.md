@@ -14,7 +14,7 @@ Perturb-seq, and subcellular fractionation, just to name a few such
 extensions. In addition, while the original methods used 4-thiouridine
 (s⁴U), the same chemistry has been found to work with 6-thioguanosine
 (s⁶G), opening the door to dual-labeling experimental designs (e.g.,
-TILAC). EZbakR was designed to facilitate anlayses of the full gamut of
+TILAC). EZbakR was designed to facilitate analyses of the full gamut of
 NR-seq methods. While not all analyses implemented in EZbakR can be
 applied to all variants of NR-seq, EZbakR’s modular design means that it
 has something for everyone. In this vignette, we will quickly highlight
@@ -107,10 +107,10 @@ A metadf table has the following required columns:
 
 The remaining columns can be named anything you want and should describe
 aspects of each experiment. NOTE: these are currently exclusively
-interpreted as discrete factors. Things like time-series modeling is not
-currently supported, but may be in future releases. These factors will
-be used when deciding how to group samples when averaging replicate data
-and performing comparative analyses. More on this later!
+interpreted as discrete factors. Things like time-series modeling are
+not currently supported, but may be in future releases. These factors
+will be used when deciding how to group samples when averaging replicate
+data and performing comparative analyses. More on this later!
 
 Once you have a cB and metadf table, you can create an EZbakRData
 object:
@@ -142,7 +142,7 @@ population. Technically, this involves two steps: 1) estimating mutation
 rates of the two populations in each labeled sample and 2) estimating
 fractions. Both of these steps are performed with a single function in
 EZbakR:
-[`EZbakRFractions()`](https://isaacvock.github.io/EZbakR/reference/EZbakRFractions.md):
+[`EstimateFractions()`](https://isaacvock.github.io/EZbakR/reference/EstimateFractions.md):
 
 ``` r
 
@@ -219,8 +219,8 @@ Again, let’s compare to ground_truth:
 # Simulated ground truth
 truth <- simdata$PerRepTruth
 
-# Get fraction estimates. 
-  # Can also access with ezbdo$fractions[[1]] or ezbdo$fractions$feature
+# Get kinetic parameter estimates. 
+  # Can also access with ezbdo$kinetics[[1]] or ezbdo$kinetics$feature
 est <- EZget(ezbdo, type = 'kinetics')
 
 # Combine
@@ -306,7 +306,7 @@ differences. This is done with
 ``` r
 
 ezbdo <- CompareParameters(ezbdo,
-                           condition = 'treatment',
+                           design_factor = 'treatment',
                            reference = 'treatment1',
                            experimental = 'treatment2',
                            parameter = "log_kdeg")
@@ -316,18 +316,18 @@ In addition to providing the `EZbakRData` object output by
 [`AverageAndRegularize()`](https://isaacvock.github.io/EZbakR/reference/AverageAndRegularize.md),
 you also need to specify three other arguments:
 
-1.  `condition`: the metadf column (or function of columns) that
+1.  `design_factor`: the metadf column (or function of columns) that
     replicates were stratified by. The simulated metadf has a single
     experimental detail column called `treatment`, so this is the
-    condition here.
-2.  `reference`: what value of `condition` do you want to consider the
-    “reference” level.
-3.  `experimental`: what value of `condition` do you want to consider
-    the “experimental” level.
+    `design_factor` here.
+2.  `reference`: what value of `design_factor` do you want to consider
+    the “reference” level.
+3.  `experimental`: what value of `design_factor` do you want to
+    consider the “experimental” level.
 
 Once again, `parameter`’s default value is “log_kdeg”, but is specified
-here to be
-explicit.[`CompareParameters()`](https://isaacvock.github.io/EZbakR/reference/CompareParameters.md)
+here to be explicit.
+[`CompareParameters()`](https://isaacvock.github.io/EZbakR/reference/CompareParameters.md)
 will calculate the difference in average parameter as: `experimental` -
 `reference`.
 
@@ -340,7 +340,7 @@ Volcano plot:
 ``` r
 
 EZVolcanoPlot(ezbdo, parameter = "log_kdeg",
-              condition = 'treatment',
+              design_factor = 'treatment',
               reference = 'treatment1',
               experimental = 'treatment2')
 ```
@@ -352,7 +352,7 @@ MA plot:
 ``` r
 
 EZMAPlot(ezbdo, parameter = "log_kdeg",
-         condition = 'treatment',
+         design_factor = 'treatment',
          reference = 'treatment1',
          experimental = 'treatment2')
 ```

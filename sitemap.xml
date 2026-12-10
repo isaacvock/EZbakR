@@ -2,6 +2,7 @@
 <url><loc>https://isaacvock.github.io/EZbakR/404.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/LICENSE-text.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/LICENSE.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/articles/AssessGoF.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/articles/EZDynamics.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/articles/EZQC.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/articles/EZget.html</loc></url>
@@ -13,11 +14,15 @@
 <url><loc>https://isaacvock.github.io/EZbakR/authors.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/index.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/news/index.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/reference/AssessGoF.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/AverageAndRegularize.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/reference/CollectArrow.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/CompareParameters.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/CorrectDropout.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/DeconvolveFractions.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/EZDynamics.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/reference/EZFitPlot.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/reference/EZGoFPlot.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/EZMAPlot.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/EZQC.EZbakRArrowData.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/EZQC.EZbakRData.html</loc></url>
@@ -37,6 +42,7 @@
 <url><loc>https://isaacvock.github.io/EZbakR/reference/EstimateMutRates.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/ImportIsoformQuant.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/NormalizeForDropout.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/reference/ReconnectArrow.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/SimpleSim.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/SimulateDynamics.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/SimulateIsoforms.html</loc></url>
@@ -45,6 +51,7 @@
 <url><loc>https://isaacvock.github.io/EZbakR/reference/SimulateOneRep.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/VectSimulateMultiLabel.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/VisualizeDropout.html</loc></url>
+<url><loc>https://isaacvock.github.io/EZbakR/reference/WriteCBArrow.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/create_fraction_design.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/example_cB.html</loc></url>
 <url><loc>https://isaacvock.github.io/EZbakR/reference/example_metadf.html</loc></url>

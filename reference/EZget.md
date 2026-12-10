@@ -10,7 +10,8 @@ kinetic parameters, dynamical systems models, comparisons, etc.
 ``` r
 EZget(
   obj,
-  type = c("fractions", "kinetics", "readcounts", "averages", "comparisons", "dynamics"),
+  type = c("fractions", "kinetics", "readcounts", "averages", "comparisons", "dynamics",
+    "gof", "gof_residuals"),
   features = NULL,
   populations = NULL,
   fraction_design = NULL,
@@ -38,6 +39,8 @@ EZget(
   graph = NULL,
   normalize_by_median = NULL,
   deconvolved = NULL,
+  source_type = NULL,
+  source_table = NULL,
   returnNameOnly = FALSE,
   exactMatch = FALSE,
   alwaysCheck = FALSE
@@ -222,6 +225,17 @@ EZget(
   with
   [`DeconvolveFractions()`](https://isaacvock.github.io/EZbakR/reference/DeconvolveFractions.md).
 
+- source_type:
+
+  Relevant if `type` is "gof", "gof_residuals", "averages", or
+  "dynamics". Upstream table class ("averages", "dynamics", "kinetics",
+  or "fractions") used to generate the table.
+
+- source_table:
+
+  Name of the specific upstream table used to generate the table of
+  interest.
+
 - returnNameOnly:
 
   If TRUE, then only the names of tables that passed your search
@@ -249,15 +263,15 @@ parameter).
 ## Details
 
 The input to `EZget()` is 1) the type of table you want to get
-("fractions", "kinetics", "averages", "comparisons", or "dynamics") and
-2) the metadata necessary to uniquely specify the table of interest.
-Above, every available piece of metadata that can be specified for this
-purpose is documented. You only need to specify the minimum information
-necessary. For example, if you would like to get a "fractions" table
-from an analysis of exon bins (feature == "exon_bins", and potentially
-other overarching features like "XF", "GF", or "rname"), and none of
-your other "fractions" tables includes exon_bins as a feature, then you
-can get this table with
+("fractions", "kinetics", "averages", "comparisons", "dynamics", "gof",
+or "gof_residuals") and 2) the metadata necessary to uniquely specify
+the table of interest. Above, every available piece of metadata that can
+be specified for this purpose is documented. You only need to specify
+the minimum information necessary. For example, if you would like to get
+a "fractions" table from an analysis of exon bins (feature ==
+"exon_bins", and potentially other overarching features like "XF", "GF",
+or "rname"), and none of your other "fractions" tables includes
+exon_bins as a feature, then you can get this table with
 `EZget(ezbdo, type = "fractions", features = "exon_bins")`, where
 `ezbdo` is your `EZbakRData` object.
 

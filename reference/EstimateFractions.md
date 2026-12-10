@@ -20,6 +20,7 @@ EstimateFractions(
   filter_cols = "all",
   filter_condition = `&`,
   remove_features = c("NA", "__no_feature"),
+  remove_multi_features = FALSE,
   split_multi_features = FALSE,
   multi_feature_cols = NULL,
   multi_feature_sep = "+",
@@ -28,12 +29,13 @@ EstimateFractions(
   pold_prior_mean = -6.5,
   pold_prior_sd = 0.5,
   hier_readcutoff = 300,
-  init_pnew_prior_sd = 0.8,
+  init_pnew_prior_sd = 0.3,
   pnew_prior_sd_min = 0.01,
   pnew_prior_sd_max = 0.15,
   pold_est = NULL,
   pold_from_nolabel = FALSE,
   grouping_factors = NULL,
+  EBayes = TRUE,
   character_limit = 20,
   overwrite = TRUE
 )
@@ -49,6 +51,7 @@ EstimateFractions(
   filter_cols = "all",
   filter_condition = `&`,
   remove_features = c("NA", "__no_feature"),
+  remove_multi_features = FALSE,
   split_multi_features = FALSE,
   multi_feature_cols = NULL,
   multi_feature_sep = "+",
@@ -63,6 +66,7 @@ EstimateFractions(
   pold_est = NULL,
   pold_from_nolabel = FALSE,
   grouping_factors = NULL,
+  EBayes = TRUE,
   character_limit = 20,
   overwrite = TRUE
 )
@@ -78,6 +82,7 @@ EstimateFractions(
   filter_cols = "all",
   filter_condition = `&`,
   remove_features = c("NA", "__no_feature"),
+  remove_multi_features = FALSE,
   split_multi_features = FALSE,
   multi_feature_cols = NULL,
   multi_feature_sep = "+",
@@ -86,12 +91,13 @@ EstimateFractions(
   pold_prior_mean = -6.5,
   pold_prior_sd = 0.5,
   hier_readcutoff = 300,
-  init_pnew_prior_sd = 0.8,
+  init_pnew_prior_sd = 0.3,
   pnew_prior_sd_min = 0.01,
   pnew_prior_sd_max = 0.15,
   pold_est = NULL,
   pold_from_nolabel = FALSE,
   grouping_factors = NULL,
+  EBayes = TRUE,
   character_limit = 20,
   overwrite = TRUE
 )
@@ -224,6 +230,19 @@ EstimateFractions(
   read to a given feature. the fastq2EZbakR pipeline uses a value of
   '\_\_no_feature'.
 
+- remove_multi_features:
+
+  Logical; if `TRUE`, filter out reads assigned ambiguously to multiple
+  features (identified by containing `multi_feature_sep`, e.g.,
+  `"featureA+featureB"`). Defaults to `FALSE` for backwards
+  compatibility. By default (`multi_feature_cols = NULL`), all analyzed
+  `features` columns are checked; pass a character vector to
+  `multi_feature_cols` to restrict multi-feature filtering to specific
+  feature columns (e.g., `multi_feature_cols = "XF"` when analyzing
+  `features = c("XF", "TEC")` so multi-gene reads are dropped while
+  multi-isoform equivalence classes are retained). Cannot be `TRUE` at
+  the same time as `split_multi_features`.
+
 - split_multi_features:
 
   If a set of reads maps ambiguously to multiple features, should data
@@ -231,20 +250,26 @@ EstimateFractions(
   this is `TRUE`, then `multi_feature_cols` also must be set. Examples
   where this should be set to `TRUE` includes when analyzing exonic bins
   (concept defined in original DEXSeq paper), exon-exon junctions, etc.
+  Cannot be `TRUE` at the same time as `remove_multi_features`.
 
 - multi_feature_cols:
 
   Character vector of columns that have the potential to include
-  assignment to multiple features. Only these columns will have their
-  features split if `split_multi_features` is `TRUE`.
+  assignment to multiple features. When `split_multi_features = TRUE`,
+  this argument is required and specifies which columns have their
+  features split. When `remove_multi_features = TRUE`, this optionally
+  restricts which analyzed feature columns are checked for multi-feature
+  assignments (`NULL` or `"all"` checks all analyzed features).
 
 - multi_feature_sep:
 
   String representing how ambiguous feature assignments are
-  distinguished in the feature names. For example, the default value of
-  "+" denotes that if a read maps to multiple features (call them
-  featureA and featureB, for example), then the feature column will have
-  a value of "featureA+featureB" for that read.
+  distinguished in the feature names (used by both
+  `remove_multi_features` and `split_multi_features`). For example, the
+  default value of `"+"` denotes that if a read maps to multiple
+  features (call them featureA and featureB, for example), then the
+  feature column will have a value of `"featureA+featureB"` for that
+  read.
 
 - pnew_prior_mean:
 
@@ -310,6 +335,15 @@ EstimateFractions(
   -label samples by. Average mutation rates in each group of -label
   samples will be used as the background mutation rate estimate in
   +label samples with the same values for the relevant metadf columns.
+
+- EBayes:
+
+  Logical; if `TRUE` (the default), calibrate the sample-specific
+  `logit(fraction)` prior location and scale empirically from the
+  pure-data maximum likelihood estimates of interior features in each
+  labeled sample (with heavy-tailed Pseudo-Huber regularization and
+  profile-likelihood SE flooring). If `FALSE`, use the legacy fixed
+  `Normal(0, 1.7)` prior.
 
 - character_limit:
 
