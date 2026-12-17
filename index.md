@@ -27,6 +27,25 @@ To install the up-to-date development version, you can still run:
 
 Documentation is here: <https://isaacvock.github.io/EZbakR/>
 
+> \[!NOTE\] **New in v1.0+ (latest: v1.0.0):** `EZbakR` received a major
+> upgrade in `v1.0.0`. Core mixture, isoform, linear, and ODE modeling
+> functions are now substantially faster, fraction and uncertainty
+> estimation are more accurate (with adaptive priors and 95% profile
+> confidence intervals), larger-than-RAM Arrow/Parquet workflows are
+> much smoother
+> ([`WriteCBArrow()`](https://isaacvock.github.io/EZbakR/reference/WriteCBArrow.md),
+> [`CollectArrow()`](https://isaacvock.github.io/EZbakR/reference/CollectArrow.md),
+> [`ReconnectArrow()`](https://isaacvock.github.io/EZbakR/reference/ReconnectArrow.md)),
+> and a full goodness-of-fit diagnostic suite
+> ([`AssessGoF()`](https://isaacvock.github.io/EZbakR/reference/AssessGoF.md),
+> [`EZGoFPlot()`](https://isaacvock.github.io/EZbakR/reference/EZGoFPlot.md),
+> [`EZFitPlot()`](https://isaacvock.github.io/EZbakR/reference/EZFitPlot.md))
+> has been added across both mutational and kinetic/ODE models. Existing
+> scripts and `EZbakRData` workflows remain backwards-compatible.
+> Reinstall from GitHub (will be live on CRAN eventually, but for now
+> you have to `remotes::install_github("isaacvock/EZbakR")`) to get the
+> new features and speedups.
+
 ### Want to learn more about how to interpret and analyze NR-seq data?
 
 Check out some of the blogs I have written on the topic:

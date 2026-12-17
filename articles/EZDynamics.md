@@ -169,8 +169,11 @@ ezbdo <- EZDynamics(ezbdo,
 #> Preparing input data...
 #> Estimating compartment scale factors...
 #> Fitting ODE models across 200 feature groups...
-#>   Progress: 5 / 200 (2%) | Elapsed: <1s | ETA: 2s
-#> Finished fitting 200 ODE models in 2s.
+#>   Progress: 5 / 200 (2%) | Elapsed: <1s | ETA: 4s
+#>   Progress: 50 / 200 (25%) | Elapsed: <1s | ETA: 3s
+#>   Progress: 100 / 200 (50%) | Elapsed: 2s | ETA: 2s
+#>   Progress: 150 / 200 (75%) | Elapsed: 3s | ETA: <1s
+#> Finished fitting 200 ODE models in 4s.
 ```
 
 Assessing accuracy since this is simulated data with known ground truth:
@@ -354,7 +357,7 @@ ezbdo <- EZDynamics(ezbdo,
 #> Preparing input data...
 #> Estimating compartment scale factors...
 #> Fitting ODE models across 50 feature groups...
-#> Finished fitting 50 ODE models in <1s.
+#> Finished fitting 50 ODE models in 2s.
 ```
 
 ### Multi-label time modeling
@@ -449,8 +452,11 @@ ezbdo <- EZDynamics(ezbdo,
                     modeled_to_measured = modeled_to_measured)
 #> Preparing input data...
 #> Fitting ODE models across 400 feature groups...
-#>   Progress: 8 / 400 (2%) | Elapsed: <1s | ETA: 2s
-#> Finished fitting 400 ODE models in 2s.
+#>   Progress: 8 / 400 (2%) | Elapsed: <1s | ETA: 4s
+#>   Progress: 100 / 400 (25%) | Elapsed: <1s | ETA: 3s
+#>   Progress: 200 / 400 (50%) | Elapsed: 2s | ETA: 2s
+#>   Progress: 300 / 400 (75%) | Elapsed: 3s | ETA: <1s
+#> Finished fitting 400 ODE models in 4s.
 ```
 
 ### Modeling pre- and mature RNA dynamics
@@ -649,7 +655,11 @@ ezbdo <- EZDynamics(ezbdo,
 #> Preparing input data...
 #> Estimating compartment scale factors...
 #> Fitting ODE models across 50 feature groups...
-#> Finished fitting 50 ODE models in 2s.
+#>   Progress: 5 / 50 (10%) | Elapsed: <1s | ETA: 4s
+#>   Progress: 13 / 50 (26%) | Elapsed: 1s | ETA: 3s
+#>   Progress: 25 / 50 (50%) | Elapsed: 2s | ETA: 2s
+#>   Progress: 38 / 50 (76%) | Elapsed: 3s | ETA: <1s
+#> Finished fitting 50 ODE models in 4s.
 ```
 
 ### Performing comparative analyses
@@ -715,11 +725,11 @@ ezbdo <- EZDynamics(ezbdo,
 #> Preparing input data...
 #> Estimating compartment scale factors...
 #> Fitting ODE models across 400 feature groups...
-#>   Progress: 8 / 400 (2%) | Elapsed: <1s | ETA: 4s
-#>   Progress: 100 / 400 (25%) | Elapsed: <1s | ETA: 3s
-#>   Progress: 200 / 400 (50%) | Elapsed: 2s | ETA: 2s
-#>   Progress: 300 / 400 (75%) | Elapsed: 3s | ETA: <1s
-#> Finished fitting 400 ODE models in 4s.
+#>   Progress: 8 / 400 (2%) | Elapsed: <1s | ETA: 7s
+#>   Progress: 100 / 400 (25%) | Elapsed: 2s | ETA: 6s
+#>   Progress: 200 / 400 (50%) | Elapsed: 4s | ETA: 4s
+#>   Progress: 300 / 400 (75%) | Elapsed: 6s | ETA: 2s
+#> Finished fitting 400 ODE models in 7s.
 
 
 # Now we can run CompareParameters. Need to:
